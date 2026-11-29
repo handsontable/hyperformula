@@ -52,8 +52,8 @@ import { findBoundaries } from '../Sheet'
 export class DependencyGraph {
   public readonly graph: Graph<Vertex>
   private changes: ContentChanges = ContentChanges.empty()
-  /** Set while `withoutOverwritingData` runs. */
-  private isOverwritingDataSuspended = false
+  /** Set while `recordingOverwrites` runs; receives every cell an array spill overwrites. */
+  private overwriteRecorder?: (address: SimpleCellAddress) => void
   public readonly sheetReferenceRegistrar: SheetReferenceRegistrar
 
   constructor(
@@ -486,44 +486,43 @@ export class DependencyGraph {
 
   /**
    * True when an array spill collision may be resolved by overwriting the occupants
-   * (i.e. `arrayFunctionResultOverwritesData` is on) AND doing so would not clobber
-   * another array. Array-vs-array collisions always keep `#SPILL!` (matches Excel and
-   * avoids corrupting the pre-existing array), even in overwrite mode.
+   * (see `isOverwritingDataAllowed`) AND doing so would not clobber another array.
+   * Array-vs-array collisions always keep `#SPILL!` (matches Excel and avoids corrupting
+   * the pre-existing array), even in overwrite mode.
    *
-   * An unrepresentable spill range (e.g. an infinite-height array anchored outside row 1)
-   * can never be overwrite-resolved: overwrite mode bypasses occupancy collisions only,
-   * never a range that cannot be spanned at all, so those keep `#SPILL!` too.
+   * A spill range that cannot be placed at all (an infinite-height array anchored outside row 1,
+   * or a range that reaches past `maxRows` or `maxColumns`) can never be overwrite-resolved:
+   * overwrite mode bypasses occupancy collisions only, so those keep `#SPILL!` and clear nothing.
    */
   public canOverwriteArrayResult(arrayVertex: ArrayFormulaVertex): boolean {
     const range = arrayVertex.getRangeOrUndef()
-    return range !== undefined && this.isOverwritingDataAllowed() && !this.overwriteWouldHitArray(arrayVertex, range)
+    return range !== undefined
+      && !range.exceedsSheetSizeLimits(this.config.maxColumns, this.config.maxRows)
+      && this.isOverwritingDataAllowed()
+      && !this.overwriteWouldHitArray(arrayVertex, range)
   }
 
   /**
-   * True when `arrayFunctionResultOverwritesData` is on and no row or column move or undo is running
-   * (see `withoutOverwritingData`).
+   * True when `arrayFunctionResultOverwritesData` is on and the running operation records what an
+   * overwrite clears (see `recordingOverwrites`). Every other operation, including undo and row or
+   * column moves, keeps `#SPILL!` as if the option were off.
    */
   public isOverwritingDataAllowed(): boolean {
-    return this.config.arrayFunctionResultOverwritesData && !this.isOverwritingDataSuspended
+    return this.config.arrayFunctionResultOverwritesData && this.overwriteRecorder !== undefined
   }
 
   /**
-   * Runs `operation` with overwriting disabled, as if `arrayFunctionResultOverwritesData` were off.
-   *
-   * Used for row and column moves. A move first adds the moved rows or columns at the target and only
-   * then removes them at the source, so an array that reads them grows for a moment. Overwriting the
-   * cells it reaches in that moment would clear data that the array does not cover once the move ends.
-   *
-   * Also used for undo, which restores a state where an array either owned its whole spill range or
-   * returned `#SPILL!`, so a restored array never has a reason to clear another cell.
+   * Runs `operation` with overwriting allowed (when `arrayFunctionResultOverwritesData` is on), and
+   * calls `recorder` with the address of each occupied cell an array spill is about to clear, while
+   * the cell still holds its content. The caller saves that content so that undo can restore it.
    */
-  public withoutOverwritingData<T>(operation: () => T): T {
-    const wasSuspended = this.isOverwritingDataSuspended
-    this.isOverwritingDataSuspended = true
+  public recordingOverwrites<T>(recorder: (address: SimpleCellAddress) => void, operation: () => T): T {
+    const previousRecorder = this.overwriteRecorder
+    this.overwriteRecorder = recorder
     try {
       return operation()
     } finally {
-      this.isOverwritingDataSuspended = wasSuspended
+      this.overwriteRecorder = previousRecorder
     }
   }
 
@@ -1206,6 +1205,8 @@ export class DependencyGraph {
         // the free-spill path (empty occupants, and array re-placement during row/column ops) is
         // untouched.
         if (isOverwritingOccupants && old !== undefined && !(old instanceof EmptyCellVertex)) {
+          // Let the running operation save the occupant for undo while the cell still holds it.
+          this.overwriteRecorder?.(cellAddress)
           // Read the occupant's previous value WITHOUT going through `getCellValue`/`addressMapping`:
           // a `ScalarFormulaVertex` that hasn't been computed yet (e.g. a sibling cell set earlier in
           // the same `batch()`/`suspendEvaluation()` block) throws from `getCellValue()`. `valueOrUndef`

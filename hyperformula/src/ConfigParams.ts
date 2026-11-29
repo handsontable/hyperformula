@@ -411,12 +411,14 @@ export interface ConfigParams {
    * **Warning:** overwriting is destructive. Turn it on only when clearing the data in the spill
    * range is the intended outcome. `undo()` restores the cleared cells.
    *
-   * An array overwrites cells when it is entered (for example with `setCellContents`) and when it
-   * grows because rows or columns were added inside the range it reads. Even when set to `true`,
-   * an array does not overwrite:
+   * An array overwrites cells when it is entered with `setCellContents` or `paste`, and when it
+   * grows because rows or columns were added inside the range it reads. Any other operation keeps
+   * the cells and returns `#SPILL!`. Even when set to `true`, an array does not overwrite:
    * - another array: that spill still returns `#SPILL!` and leaves the other array intact,
+   * - anything, when its spill range reaches past `maxRows` or `maxColumns`,
    * - data declared in the same `buildFromArray` call as the array,
-   * - cells it would reach while rows or columns are moved with `moveRows` or `moveColumns`,
+   * - cells it would reach while rows or columns are moved or reordered (`moveRows`, `moveColumns`,
+   *   `setRowOrder`, `setColumnOrder`),
    * - cells it would reach when `undo()` brings back an array that returned `#SPILL!`.
    * @default false
    * @category Engine

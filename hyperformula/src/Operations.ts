@@ -154,14 +154,9 @@ export interface MoveCellsResult {
   addedGlobalNamedExpressions: string[],
 }
 
-export interface SetCellContentResult {
-  /** Previous content of the anchor cell (the cell the new content is written to). */
-  oldContent: [SimpleCellAddress, ClipboardCell],
-  /**
-   * Content of the non-anchor cells that an array formula overwrote while spilling
-   * (only populated when `arrayFunctionResultOverwritesData` is on and the spill actually
-   * overwrites static occupants). Empty otherwise. Used to make the overwrite undoable.
-   */
+export interface RecordOverwritesResult<T> {
+  result: T,
+  /** The cells that array spills overwrote, with their content from before, in the order they were overwritten. */
   overwrittenCells: [SimpleCellAddress, ClipboardCell][],
 }
 
@@ -208,7 +203,8 @@ export class Operations {
   /**
    * Adds the rows of every span of the command.
    *
-   * Returns, per span, the cells that arrays grown by that span overwrote in the coordinates from before that span.
+   * Returns, per span, the cells that arrays grown by that span overwrote, in the coordinates from before that span.
+   * Arrays overwrite cells only when called inside `recordOverwrites`.
    */
   public addRows(cmd: AddRowsCommand): [SimpleCellAddress, ClipboardCell][][] {
     return cmd.rowsSpans().map(addedRows => this.doAddRows(addedRows))
@@ -217,7 +213,8 @@ export class Operations {
   /**
    * Adds the columns of every span of the command.
    *
-   * Returns, per span, the cells that arrays grown by that span overwrote in the coordinates from before that span.
+   * Returns, per span, the cells that arrays grown by that span overwrote, in the coordinates from before that span.
+   * Arrays overwrite cells only when called inside `recordOverwrites`.
    */
   public addColumns(cmd: AddColumnsCommand): [SimpleCellAddress, ClipboardCell][][] {
     return cmd.columnsSpans().map(addedColumns => this.doAddColumns(addedColumns))
@@ -320,29 +317,22 @@ export class Operations {
   }
 
   /**
-   * Moves rows. An array that reads the moved rows never overwrites data during the move, whatever
-   * `arrayFunctionResultOverwritesData` says (see `DependencyGraph.withoutOverwritingData`).
+   * Runs `operation` with `arrayFunctionResultOverwritesData` in effect and returns, with its result, every cell
+   * that an array spill overwrote, with the content the cell held just before.
+   *
+   * Outside of this method an array never overwrites data, whatever the option says, so only the operations that
+   * save these cells for undo (entering content, pasting, adding rows or columns, and their redo) call it.
    */
+  public recordOverwrites<T>(operation: () => T): RecordOverwritesResult<T> {
+    const overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []
+    const result = this.dependencyGraph.recordingOverwrites(
+      address => overwrittenCells.push([address, this.getClipboardCell(address)]),
+      operation,
+    )
+    return {result, overwrittenCells}
+  }
+
   public moveRows(sheet: number, startRow: number, numberOfRows: number, targetRow: number): number {
-    return this.dependencyGraph.withoutOverwritingData(() => this.doMoveRows(sheet, startRow, numberOfRows, targetRow))
-  }
-
-  /**
-   * Moves columns. An array that reads the moved columns never overwrites data during the move, whatever
-   * `arrayFunctionResultOverwritesData` says (see `DependencyGraph.withoutOverwritingData`).
-   */
-  public moveColumns(sheet: number, startColumn: number, numberOfColumns: number, targetColumn: number): number {
-    return this.dependencyGraph.withoutOverwritingData(() => this.doMoveColumns(sheet, startColumn, numberOfColumns, targetColumn))
-  }
-
-  /**
-   * Runs `operation` as if `arrayFunctionResultOverwritesData` were off (see `DependencyGraph.withoutOverwritingData`).
-   */
-  public withoutOverwritingData<T>(operation: () => T): T {
-    return this.dependencyGraph.withoutOverwritingData(operation)
-  }
-
-  private doMoveRows(sheet: number, startRow: number, numberOfRows: number, targetRow: number): number {
     const rowsToAdd = RowsSpan.fromNumberOfRows(sheet, targetRow, numberOfRows)
     this.lazilyTransformingAstService.beginCombinedMode(sheet)
 
@@ -361,7 +351,7 @@ export class Operations {
     return this.lazilyTransformingAstService.commitCombinedMode()
   }
 
-  private doMoveColumns(sheet: number, startColumn: number, numberOfColumns: number, targetColumn: number): number {
+  public moveColumns(sheet: number, startColumn: number, numberOfColumns: number, targetColumn: number): number {
     const columnsToAdd = ColumnsSpan.fromNumberOfColumns(sheet, targetColumn, numberOfColumns)
     this.lazilyTransformingAstService.beginCombinedMode(sheet)
 
@@ -640,10 +630,9 @@ export class Operations {
     return result
   }
 
-  public setCellContent(address: SimpleCellAddress, newCellContent: RawCellContent): SetCellContentResult {
+  public setCellContent(address: SimpleCellAddress, newCellContent: RawCellContent): [SimpleCellAddress, ClipboardCell] {
     const parsedCellContent = this.cellContentParser.parse(newCellContent)
     const oldContent = this.getOldContent(address)
-    let overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []
 
     if (parsedCellContent instanceof CellContent.Formula) {
       const parserResult = this.parser.parse(parsedCellContent.formula, address)
@@ -658,7 +647,6 @@ export class Operations {
             throw Error('Incorrect array size')
           }
 
-          overwrittenCells = this.snapshotOverwrittenOccupants(address, size)
           this.setFormulaToCell(address, size, parserResult)
         } catch (error) {
           if (!(error as Error).message) {
@@ -675,67 +663,7 @@ export class Operations {
       this.setValueToCell({ parsedValue: parsedCellContent.value, rawValue: newCellContent }, address)
     }
 
-    return { oldContent, overwrittenCells }
-  }
-
-  /**
-   * Snapshots the cells that an array formula is about to overwrite while spilling, so the
-   * overwrite can be undone. Returns an empty list unless `arrayFunctionResultOverwritesData`
-   * is on and the array is non-scalar. Mirrors `DependencyGraph.canOverwriteArrayResult`:
-   * if a DIFFERENT pre-existing array sits in the spill range, the spill will be blocked
-   * (`#SPILL!`) and nothing is overwritten, so nothing is captured. The array currently anchored
-   * at `anchorAddress` (the one being replaced/expanded) does not block and is not snapshotted —
-   * its cells are re-created when the old anchor formula is restored on undo. The anchor cell
-   * itself is excluded because its previous content is captured separately as `oldContent`.
-   */
-  private snapshotOverwrittenOccupants(anchorAddress: SimpleCellAddress, size: ArraySize): [SimpleCellAddress, ClipboardCell][] {
-    return this.overwrittenOccupantAddresses(anchorAddress, size)
-      .map(occupantAddress => [occupantAddress, this.getClipboardCell(occupantAddress)] as [SimpleCellAddress, ClipboardCell])
-  }
-
-  /**
-   * The occupied, non-array cells (excluding the anchor) that an array formula will overwrite while
-   * spilling. Empty unless `arrayFunctionResultOverwritesData` is on and the array is non-scalar.
-   * Mirrors `DependencyGraph.canOverwriteArrayResult`: if a DIFFERENT pre-existing array sits in
-   * the spill range, the spill is blocked (`#SPILL!`) and nothing is overwritten, so the list is
-   * empty. The array currently anchored at `anchorAddress` (being replaced/expanded) neither blocks
-   * nor is reported as an occupant.
-   */
-  private overwrittenOccupantAddresses(anchorAddress: SimpleCellAddress, size: ArraySize): SimpleCellAddress[] {
-    if (!this.dependencyGraph.isOverwritingDataAllowed() || size.isScalar()) {
-      return []
-    }
-
-    const spillRange = AbsoluteCellRange.spanFromOrUndef(anchorAddress, size.width, size.height)
-    if (spillRange === undefined) {
-      return []
-    }
-
-    const occupants: SimpleCellAddress[] = []
-    for (const occupantAddress of spillRange.addresses(this.dependencyGraph)) {
-      const vertex = this.dependencyGraph.getCell(occupantAddress)
-
-      if (vertex instanceof ArrayFormulaVertex) {
-        // The array currently anchored at `anchorAddress` is the one being replaced/expanded.
-        // Its cells (corner + internal) are re-created when the old anchor formula is restored
-        // on undo, so they must be neither snapshotted nor treated as a blocking collision.
-        // A DIFFERENT pre-existing array still blocks the overwrite (the spill stays #SPILL!
-        // and overwrites nothing), matching DependencyGraph.canOverwriteArrayResult /
-        // overwriteWouldHitArray.
-        if (!vertex.isLeftCorner(anchorAddress)) {
-          return []
-        }
-        continue
-      }
-
-      if (equalSimpleCellAddress(occupantAddress, anchorAddress) || vertex === undefined || vertex instanceof EmptyCellVertex) {
-        continue
-      }
-
-      occupants.push(occupantAddress)
-    }
-
-    return occupants
+    return oldContent
   }
 
   public setSheetContent(sheetId: number, newSheetContent: RawCellContent[][]) {
@@ -945,18 +873,28 @@ export class Operations {
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
 
-    const overwrittenCells = this.rewriteAffectedArrays(affectedArrays)
+    const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
     return this.overwrittenCellsBeforeSpan(overwrittenCells, addedRows)
   }
 
   /**
-   * Re-places the arrays whose source ranges a structural operation resized.
-   *
-   * Returns the cells, in the coordinates after the operation, that the re-placed arrays overwrote
-   * because they grew onto occupied cells. Empty unless `arrayFunctionResultOverwritesData` is on.
+   * Re-places the arrays that an added span of rows or columns resized, and returns the cells, in the
+   * coordinates after the span, that the grown arrays overwrote. The list is empty unless an enclosing
+   * `recordOverwrites` lets arrays overwrite data; it is collected per span so that undo can restore the
+   * cells right after it removes that span again.
    */
-  private rewriteAffectedArrays(affectedArrays: Set<ArrayFormulaVertex>): [SimpleCellAddress, ClipboardCell][] {
-    const overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []
+  private rewriteGrownArrays(affectedArrays: Set<ArrayFormulaVertex>): [SimpleCellAddress, ClipboardCell][] {
+    if (!this.dependencyGraph.isOverwritingDataAllowed()) {
+      this.rewriteAffectedArrays(affectedArrays)
+      return []
+    }
+    return this.recordOverwrites(() => this.rewriteAffectedArrays(affectedArrays)).overwrittenCells
+  }
+
+  /**
+   * Re-places the arrays whose source ranges a structural operation resized.
+   */
+  private rewriteAffectedArrays(affectedArrays: Set<ArrayFormulaVertex>): void {
     for (const arrayVertex of affectedArrays.values()) {
       if (arrayVertex.array.size.isRef) {
         continue
@@ -968,22 +906,15 @@ export class Operations {
       //   (cleanAddressMappingUnderArray clears the array's OWN previous cells every time an array
       //   vertex is re-set, overwrite flag or not) -- these are already reconciled by the normal
       //   recompute cycle right after this method returns, so re-applying them to the column index
-      //   here double-touches entries the row/column-shift machinery already moved and corrupts it
-      //   (this is what broke the column-index removeRows canary in an earlier attempt).
+      //   here double-touches entries the row/column-shift machinery already moved and corrupts it.
       const oldRange = arrayVertex.getRangeOrUndef()
       const ast = arrayVertex.getFormula(this.lazilyTransformingAstService)
       const address = arrayVertex.getAddress(this.lazilyTransformingAstService)
-      if (this.dependencyGraph.isOverwritingDataAllowed()) {
-        for (const overwrittenCell of this.snapshotOverwrittenOccupants(address, this.arraySizePredictor.checkArraySize(ast, address))) {
-          overwrittenCells.push(overwrittenCell)
-        }
-      }
       const changes = this.setFormulaToCellFromAst(ast, address)
       const overwriteChanges = changes.getChanges()
         .filter(change => oldRange === undefined || !oldRange.addressInRange(change.address))
       this.columnSearch.applyChanges(overwriteChanges)
     }
-    return overwrittenCells
   }
 
   /**
@@ -1027,7 +958,7 @@ export class Operations {
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
 
-    const overwrittenCells = this.rewriteAffectedArrays(affectedArrays)
+    const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
     return this.overwrittenCellsBeforeSpan(overwrittenCells, addedColumns)
   }
 

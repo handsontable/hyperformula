@@ -94,7 +94,7 @@ export class CrudOperations {
     this.ensureItIsPossibleToAddRows(sheet, ...indexes)
     this.undoRedo.clearRedoStack()
     this.clipboardOperations.abortCut()
-    const overwrittenCells = this.operations.addRows(addRowsCommand)
+    const {result: overwrittenCells} = this.operations.recordOverwrites(() => this.operations.addRows(addRowsCommand))
     this.undoRedo.saveOperation(new AddRowsUndoEntry(addRowsCommand, overwrittenCells))
   }
 
@@ -112,7 +112,7 @@ export class CrudOperations {
     this.ensureItIsPossibleToAddColumns(sheet, ...indexes)
     this.undoRedo.clearRedoStack()
     this.clipboardOperations.abortCut()
-    const overwrittenCells = this.operations.addColumns(addColumnsCommand)
+    const {result: overwrittenCells} = this.operations.recordOverwrites(() => this.operations.addColumns(addColumnsCommand))
     this.undoRedo.saveOperation(new AddColumnsUndoEntry(addColumnsCommand, overwrittenCells))
   }
 
@@ -180,8 +180,10 @@ export class CrudOperations {
       const targetRange = AbsoluteCellRange.spanFrom(targetLeftCorner, clipboard.width, clipboard.height)
       const oldContent = this.operations.getRangeClipboardCells(targetRange)
       this.undoRedo.clearRedoStack()
-      const addedGlobalNamedExpressions = this.operations.restoreClipboardCells(clipboard.sourceLeftCorner.sheet, clipboard.getContent(targetLeftCorner))
-      this.undoRedo.saveOperation(new PasteUndoEntry(targetLeftCorner, oldContent, clipboard.content!, addedGlobalNamedExpressions))
+      const {result: addedGlobalNamedExpressions, overwrittenCells} = this.operations.recordOverwrites(
+        () => this.operations.restoreClipboardCells(clipboard.sourceLeftCorner.sheet, clipboard.getContent(targetLeftCorner))
+      )
+      this.undoRedo.saveOperation(new PasteUndoEntry(targetLeftCorner, oldContent, clipboard.content!, addedGlobalNamedExpressions, overwrittenCells))
     }
   }
 
@@ -261,8 +263,7 @@ export class CrudOperations {
 
     this.undoRedo.clearRedoStack()
 
-    const oldContents: { address: SimpleCellAddress, newContent: RawCellContent, oldContent: [SimpleCellAddress, ClipboardCell] }[] = []
-    const overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []
+    const oldContents: { address: SimpleCellAddress, newContent: RawCellContent, oldContent: [SimpleCellAddress, ClipboardCell], overwrittenCells: [SimpleCellAddress, ClipboardCell][] }[] = []
 
     for (let i = 0; i < cellContents.length; i++) {
       for (let j = 0; j < cellContents[i].length; j++) {
@@ -273,15 +274,12 @@ export class CrudOperations {
         }
         const newContent = cellContents[i][j]
         this.clipboardOperations.abortCut()
-        const {oldContent, overwrittenCells: overwritten} = this.operations.setCellContent(address, newContent)
-        oldContents.push({address, newContent, oldContent})
-        for (const overwrittenCell of overwritten) {
-          overwrittenCells.push(overwrittenCell)
-        }
+        const {result: oldContent, overwrittenCells} = this.operations.recordOverwrites(() => this.operations.setCellContent(address, newContent))
+        oldContents.push({address, newContent, oldContent, overwrittenCells})
       }
     }
 
-    this.undoRedo.saveOperation(new SetCellContentsUndoEntry(oldContents, overwrittenCells))
+    this.undoRedo.saveOperation(new SetCellContentsUndoEntry(oldContents))
   }
 
   public setSheetContent(sheetId: number, values: RawCellContent[][]): void {
