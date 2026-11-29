@@ -78,17 +78,15 @@ export function erf(x: number): number {
 }
 
 export function erfc(x: number): number {
-  if (Number.isNaN(x)) {
-    return x
-  }
   if (x < 0) {
     return 2 - erfc(-x)
   }
   if (x < 1) {
     return 1 - erfSeries(x)
   }
-  // erfc(27.3) is below the smallest double
-  const result = x < 27.3 ? erfcFraction(x) : 0
+  // erfc(27.3) is below the smallest double. NaN fails every comparison, so it is tested with >= to reach
+  // erfcFraction, which returns NaN; x < 27.3 would turn it into 0.
+  const result = x >= 27.3 ? 0 : erfcFraction(x)
   // A result below the smallest normal double (from about x = 26.55) is returned as 0
   return result < SMALLEST_NORMAL_DOUBLE ? 0 : result
 }
