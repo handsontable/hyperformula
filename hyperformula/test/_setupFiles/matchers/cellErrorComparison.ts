@@ -23,7 +23,7 @@ export type EqualsFn = (actual: unknown, expected: unknown) => boolean
  *
  * These are asserted explicitly by the specs that care about them, rather than implicitly by
  * every error assertion in the suite. `message` is excluded because it is matched by substring
- * above; `root`, `address`, `propagated`, `originAddress` and `originAddressVersion` because an
+ * above; `root`, `address`, `propagated`, `originLocked`, `originAddress` and `originAddressVersion` because an
  * expectation built by the `detailedError` test helper cannot know the vertex, the address, or how
  * far the engine had travelled when it recorded them.
  *
@@ -39,6 +39,7 @@ const IGNORED_IN_STRUCTURAL_COMPARE = {
   propagated: undefined,
   originAddress: undefined,
   originAddressVersion: undefined,
+  originLocked: undefined,
 }
 
 /**

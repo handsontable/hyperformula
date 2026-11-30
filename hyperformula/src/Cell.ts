@@ -157,6 +157,9 @@ export const getCellValueFormat = (cellValue: InterpreterValue): string | undefi
  */
 const propagatedCopies = new WeakMap<CellError, CellError>()
 
+/** The origin-locked copy of each error, made once, for the same reason as `propagatedCopies`. */
+const originLockedCopies = new WeakMap<CellError, CellError>()
+
 export class CellError {
   constructor(
     public readonly type: ErrorType,
@@ -170,6 +173,8 @@ export class CellError {
     public readonly originAddress?: SimpleCellAddress,
     /** @internal */
     public readonly originAddressVersion?: number,
+    /** @internal */
+    public readonly originLocked: boolean = false,
   ) {
   }
 
@@ -177,18 +182,21 @@ export class CellError {
    * Names the function or operator that produced this error.
    *
    * First occurrence wins, so an outer function that merely received the error back does not
-   * claim it: `=SUM(SQRT(-1))` keeps `SQRT`. A propagated error — one read out of another cell
-   * rather than produced here — can never acquire an origin it did not already have.
+   * claim it: `=SUM(SQRT(-1))` keeps `SQRT`. Two kinds of error never acquire an origin they did
+   * not already have:
+   * - a propagated error, one read out of another cell rather than produced here;
+   * - an origin-locked error, one written into the formula itself (see {@link asOriginLocked}), so
+   *   `=SUM(#N/A)`, `=#DIV/0!+1` and `=SUM(#REF!)` left by a removed column name no function.
    *
    * @param {string} functionName - the function or operator helper that produced the error
    *
    * @internal
    */
   public withOrigin(functionName: string): CellError {
-    if (this.propagated || this.originFunction !== undefined) {
+    if (this.propagated || this.originLocked || this.originFunction !== undefined) {
       return this
     }
-    return new CellError(this.type, this.message, this.root, functionName, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion)
+    return new CellError(this.type, this.message, this.root, functionName, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
   }
 
   /**
@@ -204,7 +212,30 @@ export class CellError {
     if (this.propagated || this.argumentIndex !== undefined) {
       return this
     }
-    return new CellError(this.type, this.message, this.root, this.originFunction, index, this.propagated, this.originAddress, this.originAddressVersion)
+    return new CellError(this.type, this.message, this.root, this.originFunction, index, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
+  }
+
+  /**
+   * Marks this error as having all the origin it will ever have, so `withOrigin` leaves it alone.
+   *
+   * The interpreter applies it to the error an `ERROR` or `ERROR_WITH_RAW_INPUT` node evaluates
+   * to: an error value typed into the formula, or the `#REF!` a reference turns into once its row,
+   * column or sheet is removed. No function or operator produced such an error, so the first one
+   * that receives it must not claim it. Unlike `asPropagated`, it leaves the root vertex to be
+   * attached as usual, so the error is still reported at the cell whose formula contains it.
+   *
+   * @internal
+   */
+  public asOriginLocked(): CellError {
+    if (this.originLocked) {
+      return this
+    }
+    let copy = originLockedCopies.get(this)
+    if (copy === undefined) {
+      copy = new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, true)
+      originLockedCopies.set(this, copy)
+    }
+    return copy
   }
 
   /**
@@ -222,7 +253,7 @@ export class CellError {
     }
     let copy = propagatedCopies.get(this)
     if (copy === undefined) {
-      copy = new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, true, this.originAddress, this.originAddressVersion)
+      copy = new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, true, this.originAddress, this.originAddressVersion, this.originLocked)
       propagatedCopies.set(this, copy)
     }
     return copy
@@ -249,7 +280,7 @@ export class CellError {
     if (this.originAddress !== undefined) {
       return this
     }
-    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version)
+    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version, this.originLocked)
   }
 
   /**
@@ -262,7 +293,7 @@ export class CellError {
    * @internal
    */
   public withRebasedOriginAddress(address: SimpleCellAddress, version: number): CellError {
-    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version)
+    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version, this.originLocked)
   }
 
   /**
@@ -275,7 +306,7 @@ export class CellError {
 
   public attachRootVertex(vertex: FormulaVertex): CellError {
     if (this.root === undefined) {
-      return new CellError(this.type, this.message, vertex, this.originFunction, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion)
+      return new CellError(this.type, this.message, vertex, this.originFunction, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
     } else {
       return this
     }
