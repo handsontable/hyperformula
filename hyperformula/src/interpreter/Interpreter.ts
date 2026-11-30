@@ -279,7 +279,7 @@ export class Interpreter {
             const height = arr.height()
             if (rowHeight === undefined) {
               rowHeight = height
-              rowRet.push(...arr.data)
+              rowRet.push(...arr.data.map(row => [...row]))
             } else if (rowHeight === height) {
               for (let i = 0; i < height; i++) {
                 rowRet[i].push(...arr.data[i])
