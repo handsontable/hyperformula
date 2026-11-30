@@ -219,8 +219,10 @@ export class CellError {
    * Marks this error as having all the origin it will ever have, so `withOrigin` leaves it alone.
    *
    * The interpreter applies it to the error an `ERROR` or `ERROR_WITH_RAW_INPUT` node evaluates
-   * to: an error value typed into the formula, or the `#REF!` a reference turns into once its row,
-   * column or sheet is removed. No function or operator produced such an error, so the first one
+   * to: an error value typed into the formula, the `#REF!` a reference turns into once its row or
+   * column is removed, or the error the parser puts in place of a reference it cannot resolve or
+   * one beyond the sheet size limits. A reference to a removed sheet stays a reference and is not
+   * such a node. No function or operator produced such an error, so the first one
    * that receives it must not claim it. Unlike `asPropagated`, it leaves the root vertex to be
    * attached as usual, so the error is still reported at the cell whose formula contains it.
    *
