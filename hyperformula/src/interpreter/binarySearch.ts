@@ -125,7 +125,7 @@ export function findLastOccurrenceInOrderedRange(
     // value is re-checked for equality here. Accept the hit and skip the O(n) fallback.
     return directIndex - start
   } else {
-    // The descent probed a skipped cell, so its result cannot be trusted (HF-223): collect the
+    // The descent probed a skipped cell, so its result cannot be trusted: collect the
     // original indices of the eligible cells (O(n)) and re-run the binary search over the
     // compacted index list. The result maps back to the original index space, so skipped cells
     // keep their slots and the matched cell's original position is reported unchanged. When no
