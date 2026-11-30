@@ -26,7 +26,17 @@ returns a cycle error regardless of whether TRUE or FALSE causes
 a circular reference.
 * Named ranges behave differently depending on where they are used in a formula. For details, see [Using named ranges in formulas](named-expressions.md#using-named-ranges-in-formulas).
 * [Custom functions](custom-functions.md) don't automatically recalculate the size of their [result arrays](custom-functions.md#return-an-array-of-data) when the formula dependencies change.
-* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. If its result grows past that size, for example because the source grows or more values match a `FILTER` condition, the formula returns the `#SPILL!` error until the result fits again. Clearing cells that made the source taller is not enough, because the sheet keeps its size; removing those rows or columns is.
+* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
+  * a value is added to the source, below the data the formula was first calculated with,
+  * a value is written below the last used row of the source's sheet, in any column: the formula returns `#SPILL!` the next time it is calculated,
+  * more values match a `FILTER` condition.
+
+  Clearing the cells that made the sheet taller doesn't bring the result back, and neither does undoing the edit that added them, because the sheet keeps its size. To bring the result back, do one of these:
+  * remove those rows or columns, with [`removeRows()`](../api/classes/hyperformula.md#removerows) or [`removeColumns()`](../api/classes/hyperformula.md#removecolumns),
+  * enter the formula again,
+  * call [`rebuildAndRecalculate()`](../api/classes/hyperformula.md#rebuildandrecalculate).
+
+  To avoid the error, use a bounded range that is larger than your data, such as `=FILTER(A1:A1000, A1:A1000<>"")`. The formula keeps room for the whole range, so its result grows with the data, but every cell of that room must stay empty: a value in `B500` makes `=FILTER(A1:A1000, A1:A1000<>"")` in `B1` return `#SPILL!`.
 * There is no relative referencing in named ranges.
 * The library doesn't offer (at least not yet) the following features:
   * 3D references
