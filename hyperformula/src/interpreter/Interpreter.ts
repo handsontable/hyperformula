@@ -310,7 +310,8 @@ export class Interpreter {
       }
       case AstNodeType.ERROR_WITH_RAW_INPUT:
       case AstNodeType.ERROR: {
-        return ast.error
+        // Written into the formula rather than produced by a function, so it keeps no origin.
+        return ast.error.asOriginLocked()
       }
     }
   }
@@ -532,7 +533,8 @@ function wrapperForRootVertex(val: InterpreterValue, vertex?: FormulaVertex): In
  * The name recorded as an error's `originFunction` when evaluating this AST node is what produced
  * it: the canonical function name for a call, or the operator as it is written in a formula, such
  * as `+`, `/`, `&` or `%`. Unary and binary minus are both `-`, and unary plus is `+`. Any other
- * node type returns undefined and leaves whatever origin the value already carries untouched.
+ * node type returns undefined and leaves whatever origin the value already carries untouched;
+ * an `ERROR` or `ERROR_WITH_RAW_INPUT` node instead locks its error with no origin at all.
  *
  * @param {Ast} ast - the node being evaluated
  */
@@ -618,7 +620,8 @@ function stampOriginForArrayElements(val: SimpleRangeValue, ast: Ast): SimpleRan
  * Placed in `evaluateAst`'s single postprocessing tail rather than in each `switch` case, so it
  * also catches the overflow guard's freshly-minted error, and so no case can be forgotten. Every
  * nested sub-expression runs its own `evaluateAst` first, so an inner error is always stamped
- * before an outer function could overwrite it — and `withOrigin` is a no-op once set anyway.
+ * before an outer function could overwrite it — and `withOrigin` is a no-op once set anyway, as
+ * it is for an error the formula contains as an error node, which is locked with no origin.
  *
  * @param {CellError} val - the error produced by this evaluation
  * @param {Ast} ast - the node being evaluated
