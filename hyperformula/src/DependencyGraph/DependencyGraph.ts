@@ -6,7 +6,7 @@
 import {AbsoluteCellRange, SimpleCellRange, simpleCellRange} from '../AbsoluteCellRange'
 import {absolutizeDependencies} from '../absolutizeDependencies'
 import {ArraySize} from '../ArraySize'
-import {CellError, ErrorType, isSimpleCellAddress, simpleCellAddress, SimpleCellAddress} from '../Cell'
+import {CellError, equalSimpleCellAddress, ErrorType, isSimpleCellAddress, simpleCellAddress, SimpleCellAddress} from '../Cell'
 import {RawCellContent} from '../CellContentParser'
 import {CellDependency} from '../CellDependency'
 import {Config} from '../Config'
@@ -54,6 +54,8 @@ export class DependencyGraph {
   private changes: ContentChanges = ContentChanges.empty()
   /** Set while `recordingOverwrites` runs; receives every cell an array spill overwrites. */
   private overwriteRecorder?: (address: SimpleCellAddress) => void
+  /** Cells that arrays left when rows or columns were added inside them; see `connectCellsVacatedByArrays`. */
+  private cellsVacatedByArrays: Map<ArrayFormulaVertex, SimpleCellAddress[]> = new Map()
   public readonly sheetReferenceRegistrar: SheetReferenceRegistrar
 
   constructor(
@@ -423,14 +425,16 @@ export class DependencyGraph {
       this.addressMapping.addRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
     })
 
+    // Arrays reclaim the added rows they span before the ranges are fixed: the range fix-up creates
+    // empty cells in the added rows, and an array cell must be in place by then so that the range reads it.
+    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
+      this.fixArraysAfterAddingRow(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
+    })
+
     const affectedArrays = this.stats.measure(StatType.ADJUSTING_RANGES, () => {
       const result = this.rangeMapping.moveAllRangesInSheetAfterAddingRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
       this.fixRangesWhenAddingRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
       return this.getArrayVerticesRelatedToRanges(result.verticesWithChangedSize)
-    })
-
-    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
-      this.fixArraysAfterAddingRow(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
     })
 
     for (const vertex of this.addressMapping.verticesFromRowsSpan(addedRows)) {
@@ -447,14 +451,15 @@ export class DependencyGraph {
       this.addressMapping.addColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
     })
 
+    // Arrays reclaim the added columns they span before the ranges are fixed, for the same reason as in `addRows`.
+    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
+      return this.fixArraysAfterAddingColumn(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
+    })
+
     const affectedArrays = this.stats.measure(StatType.ADJUSTING_RANGES, () => {
       const result = this.rangeMapping.moveAllRangesInSheetAfterAddingColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
       this.fixRangesWhenAddingColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
       return this.getArrayVerticesRelatedToRanges(result.verticesWithChangedSize)
-    })
-
-    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
-      return this.fixArraysAfterAddingColumn(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
     })
 
     for (const vertex of this.addressMapping.verticesFromColumnsSpan(addedColumns)) {
@@ -464,6 +469,45 @@ export class DependencyGraph {
     this.addStructuralNodesToChangeSet()
 
     return {affectedArrays, contentChanges: this.getAndClearContentChanges()}
+  }
+
+  /**
+   * Connects the cells that arrays left when rows or columns were added inside them to the ranges and formulas
+   * that read those cells.
+   *
+   * An array keeps its size when rows or columns are added inside it, so it takes back the added cells and leaves
+   * as many cells past its end. Those cells belonged to the array, so whatever reads them depends only on the array.
+   * Each one that is read gets an empty cell vertex here, connected to its readers, so that they see the cell is
+   * now empty and are updated when it gets content. Call it once the formulas are transformed for the addition.
+   */
+  public connectCellsVacatedByArrays(): void {
+    const cellsVacatedByArrays = this.cellsVacatedByArrays
+    this.cellsVacatedByArrays = new Map()
+    for (const [array, vacated] of cellsVacatedByArrays) {
+      const formulas = Array.from(this.adjacentArrayVertices(array)).filter((vertex): vertex is FormulaVertex => vertex instanceof FormulaVertex)
+      for (const address of vacated) {
+        const readers: Vertex[] = []
+        for (const rangeVertex of this.rangeMapping.rangesInSheet(address.sheet)) {
+          if (this.rangeReadDirectly(rangeVertex).addressInRange(address)) {
+            readers.push(rangeVertex)
+          }
+        }
+        for (const formula of formulas) {
+          const [, dependencies] = this.formulaDependencyQuery(formula) ?? []
+          if (dependencies?.some(dependency => !(dependency instanceof NamedExpressionDependency) && !(dependency instanceof AbsoluteCellRange) && equalSimpleCellAddress(dependency, address))) {
+            readers.push(formula)
+          }
+        }
+        if (readers.length === 0) {
+          continue
+        }
+        const {vertex, id} = this.fetchCellOrCreateEmpty(address)
+        for (const reader of readers) {
+          this.graph.addEdge(id ?? vertex, reader)
+        }
+        this.graph.markNodeAsDirty(vertex)
+      }
+    }
   }
 
   public isThereSpaceForArray(arrayVertex: ArrayFormulaVertex): boolean {
@@ -1048,14 +1092,22 @@ export class DependencyGraph {
   private* rangeDirectDependenciesToArray(vertex: RangeVertex, array: ArrayFormulaVertex): IterableIterator<[SimpleCellAddress, CellVertex]> {
     // A range reads only its last row directly when it is built on the range one row shorter. A range
     // created before that shorter range reads all its cells directly, so all of them must be reconnected.
-    const {smallerRangeVertex, restRange} = this.rangeMapping.findSmallerRange(vertex.range)
-    const range = smallerRangeVertex !== undefined && this.graph.existsEdge(smallerRangeVertex, vertex) ? restRange : vertex.range
+    const range = this.rangeReadDirectly(vertex)
     for (const address of range.addresses(this)) {
       if (array.getRange().addressInRange(address)) {
         const cell = this.fetchCellOrCreateEmpty(address).vertex
         yield [address, cell]
       }
     }
+  }
+
+  /**
+   * The part of a range whose cells the range vertex reads directly: its last row when it is built on the range one
+   * row shorter, all of it otherwise.
+   */
+  private rangeReadDirectly(vertex: RangeVertex): AbsoluteCellRange {
+    const {smallerRangeVertex, restRange} = this.rangeMapping.findSmallerRange(vertex.range)
+    return smallerRangeVertex !== undefined && this.graph.existsEdge(smallerRangeVertex, vertex) ? restRange : vertex.range
   }
 
   private* adjacentArrayVertices(vertex: ArrayFormulaVertex): IterableIterator<FormulaVertex | RangeVertex> {
@@ -1274,6 +1326,7 @@ export class DependencyGraph {
     }
     for (const [, array] of this.arrayMapping.arraysInRows(RowsSpan.fromRowStartAndEnd(sheet, rowStart - 1, rowStart - 1))) {
       const arrayRange = array.getRange()
+      const vacated: SimpleCellAddress[] = []
       for (let col = arrayRange.start.col; col <= arrayRange.end.col; ++col) {
         for (let row = rowStart; row <= arrayRange.end.row; ++row) {
           const destination = simpleCellAddress(sheet, col, row)
@@ -1282,7 +1335,11 @@ export class DependencyGraph {
           this.addressMapping.moveCell(source, destination)
           this.changes.addChange(EmptyValue, source, value)
         }
+        for (let row = Math.max(arrayRange.end.row + 1, rowStart + numberOfRows); row <= arrayRange.end.row + numberOfRows; ++row) {
+          vacated.push(simpleCellAddress(sheet, col, row))
+        }
       }
+      this.cellsVacatedByArrays.set(array, vacated)
     }
   }
 
@@ -1309,6 +1366,7 @@ export class DependencyGraph {
     }
     for (const [, array] of this.arrayMapping.arraysInCols(ColumnsSpan.fromColumnStartAndEnd(sheet, columnStart - 1, columnStart - 1))) {
       const arrayRange = array.getRange()
+      const vacated: SimpleCellAddress[] = []
       for (let row = arrayRange.start.row; row <= arrayRange.end.row; ++row) {
         for (let col = columnStart; col <= arrayRange.end.col; ++col) {
           const destination = simpleCellAddress(sheet, col, row)
@@ -1317,7 +1375,11 @@ export class DependencyGraph {
           this.addressMapping.moveCell(source, destination)
           this.changes.addChange(EmptyValue, source, value)
         }
+        for (let col = Math.max(arrayRange.end.col + 1, columnStart + numberOfColumns); col <= arrayRange.end.col + numberOfColumns; ++col) {
+          vacated.push(simpleCellAddress(sheet, col, row))
+        }
       }
+      this.cellsVacatedByArrays.set(array, vacated)
     }
   }
 

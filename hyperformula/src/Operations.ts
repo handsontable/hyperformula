@@ -872,6 +872,7 @@ export class Operations {
       transformation.performEagerTransformations(this.dependencyGraph, this.parser)
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
+    this.dependencyGraph.connectCellsVacatedByArrays()
 
     const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
     return this.overwrittenCellsBeforeSpan(overwrittenCells, addedRows)
@@ -957,6 +958,7 @@ export class Operations {
       transformation.performEagerTransformations(this.dependencyGraph, this.parser)
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
+    this.dependencyGraph.connectCellsVacatedByArrays()
 
     const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
     return this.overwrittenCellsBeforeSpan(overwrittenCells, addedColumns)
