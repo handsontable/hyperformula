@@ -83,14 +83,14 @@ npm install hyperformula
 
 Once installed, you can use it to develop applications tailored to your specific business needs. Here, we've used it to craft a form that calculates mortgage payments using the `PMT` formula.
 
-HyperFormula needs a license key. Before you run the example, replace `your-license-key` with your key; to get one, see [HyperFormula pricing](https://handsontable.com/pricing/?tab=hyperformula). Without a valid key, functions return the `#LIC!` error, and license-gated methods, such as `addSheet()` and `copy()`, throw a `LicenseCapabilityMissingError`. For details, see [License key](https://handsontable.com/docs/hyperformula/guide/license-key.html).
+HyperFormula needs a license key. Before you run the example, uncomment the `licenseKey` line and replace `your-license-key` with your license key. Without a valid key, functions return the `#LIC!` error, and license-gated methods, such as `addSheet()` and `copy()`, throw a `LicenseCapabilityMissingError`. For details, see [License key](https://handsontable.com/docs/hyperformula/guide/license-key.html).
 
 ```js
 import { HyperFormula } from 'hyperformula';
 
 // Create a HyperFormula instance
 const hf = HyperFormula.buildEmpty({
-  licenseKey: 'your-license-key', // replace with your license key
+  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/?tab=hyperformula
 });
 
 // Add an empty sheet
