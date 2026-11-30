@@ -117,10 +117,6 @@ export class DependencyGraph {
   public setValueToCell(address: SimpleCellAddress, value: RawAndParsedValue): ContentChanges {
     const vertex = this.shrinkPossibleArrayAndGetCell(address)
 
-    if (vertex instanceof ArrayFormulaVertex) {
-      this.arrayMapping.removeArray(vertex.getRange())
-    }
-
     if (vertex instanceof ValueCellVertex) {
       const oldValues = vertex.getValues()
       if (oldValues.rawValue !== value.rawValue) {
@@ -1050,7 +1046,10 @@ export class DependencyGraph {
   }
 
   private* rangeDirectDependenciesToArray(vertex: RangeVertex, array: ArrayFormulaVertex): IterableIterator<[SimpleCellAddress, CellVertex]> {
-    const {restRange: range} = this.rangeMapping.findSmallerRange(vertex.range)
+    // A range reads only its last row directly when it is built on the range one row shorter. A range
+    // created before that shorter range reads all its cells directly, so all of them must be reconnected.
+    const {smallerRangeVertex, restRange} = this.rangeMapping.findSmallerRange(vertex.range)
+    const range = smallerRangeVertex !== undefined && this.graph.existsEdge(smallerRangeVertex, vertex) ? restRange : vertex.range
     for (const address of range.addresses(this)) {
       if (array.getRange().addressInRange(address)) {
         const cell = this.fetchCellOrCreateEmpty(address).vertex
@@ -1344,7 +1343,13 @@ export class DependencyGraph {
       return vertex
     }
     this.setNoSpaceIfArray(vertex)
-    return this.getCell(address)
+    const cell = this.getCell(address)
+    if (cell === vertex) {
+      // The address is the anchor, so the caller replaces the array itself: forget it, or a range
+      // over the anchor would later be wired to the removed vertex.
+      this.arrayMapping.removeArray(vertex.getRange())
+    }
+    return cell
   }
 
   private setNoSpaceIfArray(vertex: Maybe<Vertex>) {
