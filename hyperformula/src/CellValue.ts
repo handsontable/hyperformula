@@ -36,8 +36,10 @@ export class DetailedCellError {
    * keeps the origin it had there.
    *
    * `undefined` when no function or operator produced the error, e.g. for `#SPILL!`,
-   * `#CYCLE!`, a parsing error, or an error value typed into a cell. An error from a
-   * reference the engine cannot resolve is attributed to the function that reads it.
+   * `#CYCLE!`, a parsing error, an error value typed into a cell or into the formula, a
+   * reference beyond the sheet size limits, or the `#REF!` a reference turns into once its
+   * row or column is removed. A reference to a removed sheet stays a reference, and its
+   * error is attributed to the function that reads it.
    */
   public readonly originFunction?: string
 
@@ -66,11 +68,11 @@ export class DetailedCellError {
    * The index names the argument to look at, not the cell; the address of the offending
    * cell is not part of this field.
    *
-   * Two cases report an index that is less useful than it looks: an argument that is a
-   * reference the engine cannot resolve is claimed by the function reading it
-   * (`=DATE(2020,A99999999999,1)` reports `DATE` with index `1`), and an error raised per
-   * element while a function is applied across an array carries an index with no
-   * `originFunction` (`=DATE(2020,A1:A2,1)` over text, with array arithmetic on).
+   * Two cases report an index with no `originFunction`: an argument that is a reference
+   * beyond the sheet size limits, whose error no function produced
+   * (`=DATE(2020,A99999999999,1)` reports index `1`), and an error raised per element while
+   * a function is applied across an array (`=DATE(2020,A1:A2,1)` over text, with array
+   * arithmetic on).
    */
   public readonly argumentIndex?: number
 
