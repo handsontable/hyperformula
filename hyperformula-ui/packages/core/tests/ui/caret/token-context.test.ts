@@ -11,7 +11,7 @@ function lexAtCaret(marked: string) {
 }
 
 describe("currentFunctionPrefix", () => {
-  it("detects mid-identifier prefix", () => {
+  it("detects the prefix at the end of an identifier", () => {
     const text = "=SU";
     const tokens = lex.tokenize(text);
     const prefixContext = currentFunctionPrefix(tokens, 3);
