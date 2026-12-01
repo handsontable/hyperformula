@@ -7,7 +7,7 @@ import { EventManager, type EventScope } from "../events/eventManager";
 import { runAll } from "../events/runAll";
 import { commentsToN, nToComments } from "../kernel/commentTransform";
 import { Kernel } from "../kernel/kernel";
-import type { LexerSeparators } from "../lexer/types";
+import type { LexerOptions } from "../lexer/types";
 import { CN } from "../theme/classNames";
 import { injectStyles, releaseStyles } from "../theme/injectStyles";
 import { createEl, isHTMLElement, isNode, isShadowRoot, viewOf } from "../ui/dom";
@@ -45,7 +45,7 @@ export class FormulaEditor {
   readonly engine: EngineBridge;
   readonly adapter: EditorGridAdapter;
   private readonly resolvedPhrases: Phrases;
-  private readonly separators: LexerSeparators;
+  private readonly lexerOptions: LexerOptions;
   private readonly refOpeners: string;
   private readonly rootEl: HTMLDivElement;
   private readonly layersEl: HTMLDivElement;
@@ -96,8 +96,8 @@ export class FormulaEditor {
     this.engine = new EngineBridge(engineOpts);
     const separators = this.engine.getSeparators();
 
-    this.separators = separators;
-    this.kernel = new Kernel({ ...separators, ...this.engine.getReferenceLimits() });
+    this.lexerOptions = { ...separators, ...this.engine.getReferenceLimits() };
+    this.kernel = new Kernel(this.lexerOptions);
     this.refOpeners = `=+-*/^&<>(:${separators.argSeparator}${separators.arrayRowSeparator}`;
     this.kernel.tokenPostProcess = (tokens) =>
       annotateNamedExprs(tokens, (name) => this.engine.resolveNamedExpression(name));
@@ -421,7 +421,7 @@ export class FormulaEditor {
    * through this method — bypassing the transform corrupts the comment round-trip.
    */
   setValue(text: string, options?: { silentHighlights?: boolean; caret?: number }): void {
-    const internal = nToComments(text, this.separators);
+    const internal = nToComments(text, this.lexerOptions);
     const caretOffset = Math.min(options?.caret ?? internal.length, internal.length);
 
     this.engine.invalidateNamedExpressionCache();
@@ -447,7 +447,7 @@ export class FormulaEditor {
    * bypassing the transform corrupts the cell value stored in the host grid.
    */
   getValue(): string {
-    return commentsToN(this.kernel.getState().text, this.separators);
+    return commentsToN(this.kernel.getState().text, this.lexerOptions);
   }
 
   /**
@@ -464,7 +464,7 @@ export class FormulaEditor {
 
   /** Round-trips `text` through the comment transforms, returning its normalized storage form. */
   normalizeFormula(text: string): string {
-    return commentsToN(nToComments(text, this.separators), this.separators);
+    return commentsToN(nToComments(text, this.lexerOptions), this.lexerOptions);
   }
 
   /** Appends the closing parens an unbalanced formula needs before committing. */

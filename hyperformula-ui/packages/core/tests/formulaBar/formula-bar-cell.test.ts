@@ -55,6 +55,33 @@ describe("FormulaBarCell", () => {
     expect(Array.from(marks, (mark) => mark.textContent)).toEqual(["A10"]);
   });
 
+  it("shows a comment after a reference within raised referenceLimits in the idle view", () => {
+    const formulaCell = new FormulaBarCell({
+      knownFunctions: new Set(["SUM"]),
+      onActivate: vi.fn(),
+      referenceLimits: { maxRows: 100_000 },
+    });
+
+    formulaCell.renderValue('=A50000 + N("note")');
+
+    const marks = formulaCell.root.querySelectorAll("[data-ref-index]");
+    expect(Array.from(marks, (mark) => mark.textContent)).toEqual(["A50000"]);
+    expect(formulaCell.root.textContent).toContain("=A50000 // note");
+  });
+
+  it("keeps the N() call after a reference past referenceLimits in the idle view", () => {
+    const formulaCell = new FormulaBarCell({
+      knownFunctions: new Set(["SUM"]),
+      onActivate: vi.fn(),
+      referenceLimits: { maxColumns: 100 },
+    });
+
+    formulaCell.renderValue('=CW1 + N("note")');
+
+    expect(formulaCell.root.querySelectorAll("[data-ref-index]")).toHaveLength(0);
+    expect(formulaCell.root.textContent).toContain('=CW1 + N("note")');
+  });
+
   it("marks unknown functions", () => {
     const { container, formulaCell } = cell(new Set(["SUM"]));
 
