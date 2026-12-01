@@ -146,6 +146,14 @@ function suggestionLabels(): string[] {
   return Array.from(labels).map((label) => (label.textContent ?? "").trim());
 }
 
+function typeWithCaretAt(host: HTMLElement, text: string, offset: number): void {
+  const textarea = requireTextarea(host);
+
+  textarea.value = text;
+  textarea.setSelectionRange(offset, offset);
+  textarea.dispatchEvent(new Event("input"));
+}
+
 function moveCaretTo(host: HTMLElement, offset: number): void {
   requireTextarea(host).setSelectionRange(offset, offset);
   keyUp(host, "ArrowLeft");
@@ -177,8 +185,7 @@ describe("PopupController", () => {
   it("opens suggestions for letters typed in front of parentheses", () => {
     const { host, destroy } = createPopupHarness();
 
-    typeInto(host, "=SU()A1");
-    moveCaretTo(host, 3);
+    typeWithCaretAt(host, "=SU()A1", 3);
 
     expect(suggestionsVisible()).toBe(true);
     expect(suggestionLabels()).toEqual(["SUM", "SUMIF"]);
@@ -189,10 +196,25 @@ describe("PopupController", () => {
   it("keeps suggestions closed when the letters join a cell reference", () => {
     const { host, destroy } = createPopupHarness();
 
-    typeInto(host, "=SUA1");
-    moveCaretTo(host, 3);
+    typeWithCaretAt(host, "=SUA1", 3);
 
     expect(suggestionsVisible()).toBe(false);
+
+    destroy();
+  });
+
+  it("keeps suggestions closed when the caret moves to the end of an existing function name", () => {
+    const onCommit = vi.fn();
+    const { host, destroy } = createPopupHarness({ onCommit });
+
+    typeInto(host, "=SUM(A1:B5) + 2");
+    moveCaretTo(host, 4);
+
+    expect(suggestionsVisible()).toBe(false);
+
+    press(host, "Enter");
+
+    expect(onCommit).toHaveBeenCalledWith("=SUM(A1:B5) + 2", "down");
 
     destroy();
   });
@@ -421,8 +443,7 @@ describe("PopupController", () => {
   it("reuses the opening paren after the caret when accepting a function suggestion", () => {
     const { host, editor, destroy } = createPopupHarness();
 
-    typeInto(host, "=SU(A1");
-    moveCaretTo(host, 3);
+    typeWithCaretAt(host, "=SU(A1", 3);
     press(host, "Enter");
 
     expect(editor.getValue()).toBe("=SUM(A1");

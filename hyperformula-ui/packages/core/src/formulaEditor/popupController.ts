@@ -1,4 +1,5 @@
 import { TokenType } from "../lexer/tokens";
+import type { Token } from "../lexer/types";
 import { CN } from "../theme/classNames";
 import { activeCallContext, currentFunctionPrefix } from "../ui/caret/tokenContext";
 import { findAncestor, viewOf } from "../ui/dom";
@@ -13,6 +14,7 @@ import type { EditorContext } from "./types";
 export class PopupController {
   private suggestionsSuppressed = false;
   private fnHelpSuppressed = false;
+  private caretMovedSinceEdit = false;
   private cachedClip: HTMLElement | null | undefined;
 
   constructor(
@@ -83,6 +85,11 @@ export class PopupController {
   resetSuppression(): void {
     this.suggestionsSuppressed = false;
     this.fnHelpSuppressed = false;
+    this.caretMovedSinceEdit = false;
+  }
+
+  markCaretMoved(): void {
+    this.caretMovedSinceEdit = true;
   }
 
   markSuggestionsSuppressed(): void {
@@ -108,7 +115,10 @@ export class PopupController {
     const callContext = activeCallContext(tokens, offset);
 
     const suggestionsEligible =
-      !this.suggestionsSuppressed && prefixContext !== null && prefixContext.prefix.length > 0;
+      !this.suggestionsSuppressed &&
+      prefixContext !== null &&
+      prefixContext.prefix.length > 0 &&
+      !(this.caretMovedSinceEdit && this.prefixIsFunctionName(tokens, prefixContext.start));
     const fnHelpEligible = !this.fnHelpSuppressed && callContext !== null;
 
     if (!suggestionsEligible && !fnHelpEligible) {
@@ -179,6 +189,10 @@ export class PopupController {
       this.fnHelpSuppressed = false;
       this.ctx.fnHelp.close();
     }
+  }
+
+  private prefixIsFunctionName(tokens: Token[], start: number): boolean {
+    return tokens.some((token) => token.start === start && token.type === TokenType.FUNCTION);
   }
 
   applySuggestionSelection(item: SuggestionItem): void {
