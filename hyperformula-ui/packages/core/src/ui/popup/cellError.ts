@@ -2,6 +2,7 @@ import { CN } from "../../theme/classNames";
 
 const MAX_DESCRIPTION_LENGTH = 120;
 const ERROR_CODE_SEPARATOR = " — ";
+const BARE_ERROR_CODE = /^#\S+$/;
 
 /**
  * Extracts a display message from an engine error value (`#CODE — message`), or `null` when
@@ -42,11 +43,14 @@ export function toErrorDescription(message: string): string | null {
   const firstLine = message.split("\n", 1)[0]?.trim() ?? "";
   const separatorIndex = firstLine.indexOf(ERROR_CODE_SEPARATOR);
 
-  if (separatorIndex === -1) {
+  if (separatorIndex === -1 && BARE_ERROR_CODE.test(firstLine)) {
     return null;
   }
 
-  const body = firstLine.slice(separatorIndex + ERROR_CODE_SEPARATOR.length).trim();
+  const body =
+    separatorIndex === -1
+      ? firstLine
+      : firstLine.slice(separatorIndex + ERROR_CODE_SEPARATOR.length).trim();
   const sentenceEnd = /[.!?](?=\s|$)/.exec(body);
   const sentence = sentenceEnd ? body.slice(0, sentenceEnd.index + 1) : body;
 

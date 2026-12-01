@@ -171,6 +171,27 @@ describe("ErrorPopup error descriptions", () => {
     expect(descriptionNodes()).toEqual([]);
   });
 
+  it("describes a host message without an error code by its first sentence", async () => {
+    const cell = addCell("Value must be positive. Enter a number above 0.");
+
+    await mutationsDelivered();
+
+    expect(descriptionOf(cell)?.textContent).toBe("Value must be positive.");
+  });
+
+  it.each([
+    "#N/A",
+    "#DIV/0!",
+    "#NAME?",
+    "#SPILL!",
+  ])("gives the bare code %s no description", async (code) => {
+    const cell = addCell(code);
+
+    await mutationsDelivered();
+
+    expect(packageIds(cell)).toEqual([]);
+  });
+
   it("keeps the host's aria-describedby ids and lists ours once", async () => {
     const cell = document.createElement("div");
 

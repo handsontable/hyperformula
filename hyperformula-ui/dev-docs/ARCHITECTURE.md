@@ -780,7 +780,9 @@ makes one pass over the existing `[data-hfe-error]` elements on `attach()`. For 
 with a non-empty `data-hfe-error`, it takes the message body after ` — `, cut to its first
 sentence of at most 120 characters (`toErrorDescription` in `cellError.ts`; a parse error's list
 of expected tokens is dropped). The code is left out because the cell shows it, so it is the
-cell's accessible name already. A bare code with no body gets no description. It finds or
+cell's accessible name already. A bare code with no body (`#N/A`) gets no description. A host
+message passed to `setCellError` without a code (`Value must be positive.`) is cut the same way
+from its start. It finds or
 creates one `<span id="hfe-error-<n>-description-<k>" hidden>` per distinct text in the popup
 portal and appends that id to the cell's `aria-describedby`, after the ids already there. It
 writes only when the id is missing, so its own writes do not loop the observer. The `childList`
