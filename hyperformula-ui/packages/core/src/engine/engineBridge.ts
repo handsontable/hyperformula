@@ -67,10 +67,6 @@ export class EngineBridge {
     };
   }
 
-  /**
-   * Reads the engine's `maxColumns` and `maxRows`, the sheet size past which the lexer stops
-   * treating text as a reference. Falls back to HyperFormula's defaults without an engine.
-   */
   getReferenceLimits(): ReferenceLimits {
     const config = this.engine?.getConfig?.();
 
