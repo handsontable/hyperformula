@@ -8,9 +8,10 @@
  * (lowercase) spelling — the doc writes them `fun:<family>.<A|B|C>` and declares all token names
  * case-insensitive.
  *
- * Transcribed 1:1 from section 6 of the internal packaging design document ("HF function groups
- * and packages"), so that a re-transcription is a reviewable diff against the doc's published
- * counts. The table below is the only thing production code reads it through.
+ * Transcribed 1:1 from the internal packaging design document ("HF function groups and
+ * packages"): each function sits in the group that the per-function `group` column of the doc's
+ * evidence spreadsheet gives it, so that a re-transcription is a reviewable diff against that
+ * column. The table below is the only thing production code reads it through.
  *
  * `fun:info.a` and `fun:lookup.a` name nothing but the two protected built-ins, `VERSION` and
  * `OFFSET` (see `FunctionRegistry._protectedPlugins`). The doc calls that a "technical
