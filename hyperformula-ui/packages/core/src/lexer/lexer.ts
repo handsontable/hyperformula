@@ -8,6 +8,7 @@ import {
   isRowInLimits,
   matchCell,
   matchCellText,
+  matchReferenceText,
   matchSheetPrefix,
   matchSticky,
 } from "./matchers";
@@ -283,6 +284,17 @@ export class Lexer {
         if (wholeAttempt) {
           tokens.push(wholeAttempt.token);
           pos = wholeAttempt.next;
+
+          continue;
+        }
+
+        const pastLimits = matchReferenceText(text, afterSheet);
+
+        if (pastLimits) {
+          const end = afterSheet + pastLimits.length;
+
+          tokens.push({ type: TokenType.IDENT, value: text.slice(pos, end), start, end });
+          pos = end;
 
           continue;
         }

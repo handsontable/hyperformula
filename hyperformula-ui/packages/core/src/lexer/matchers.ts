@@ -1,4 +1,4 @@
-import { RE_CELL, RE_SHEET_BARE } from "./patterns";
+import { RE_CELL, RE_SHEET_BARE, RE_WHOLE_COL, RE_WHOLE_ROW } from "./patterns";
 import { colLettersToIndex } from "./tokens";
 import type { ReferenceLimits } from "./types";
 
@@ -44,6 +44,18 @@ export function matchCellText(text: string, pos: number): string | null {
   const match = matchSticky(RE_CELL, text, pos);
 
   return match && match.index === pos ? match[0] : null;
+}
+
+export function matchReferenceText(text: string, pos: number): string | null {
+  for (const pattern of [RE_CELL, RE_WHOLE_COL, RE_WHOLE_ROW]) {
+    const match = matchSticky(pattern, text, pos);
+
+    if (match && match.index === pos) {
+      return match[0];
+    }
+  }
+
+  return null;
 }
 
 export function matchCell(text: string, pos: number, limits: ReferenceLimits): CellMatch | null {

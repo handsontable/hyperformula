@@ -226,4 +226,37 @@ describe("FormulaEditor grid highlight recompute (HighlightController)", () => {
 
     destroy();
   });
+
+  it("pushes no grid highlight for a sheet-qualified reference past the engine's limits", () => {
+    class SmallOwnSheetHF {
+      getConfig() {
+        return { maxColumns: 5, maxRows: 10 };
+      }
+
+      getSheetId() {
+        return 0;
+      }
+    }
+    const { host, adapter, destroy } = createEditorHarness({
+      hyperformula: new SmallOwnSheetHF() as never,
+      sheetId: 0,
+    });
+
+    typeInto(host, "=Sheet1!A10");
+    expect(adapter.highlights).toHaveLength(1);
+
+    for (const formula of [
+      "=Sheet1!A11",
+      "=Sheet1!$A$11",
+      "='My Sheet'!A11",
+      "=Sheet1!A0",
+      "=Sheet1!A:F",
+      "=Sheet1!1:11",
+    ]) {
+      typeInto(host, formula);
+      expect(adapter.highlights).toEqual([]);
+    }
+
+    destroy();
+  });
 });

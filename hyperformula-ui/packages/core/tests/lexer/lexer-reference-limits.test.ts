@@ -100,4 +100,43 @@ describe("Lexer reference limits", () => {
     expect(types(lex, "=A0:A2").slice(0, 2)).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
     expect(types(lex, "=0:1")).not.toContain(TokenType.RANGE_REF);
   });
+
+  it("lexes a sheet-qualified cell reference past the limit as one identifier, not an error", () => {
+    expect(nonWs(lex, "=Sheet1!A40001").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!A40001" },
+    ]);
+    expect(nonWs(lex, "=Sheet1!$A$40001").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!$A$40001" },
+    ]);
+    expect(nonWs(lex, "='My Sheet'!A40001").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "'My Sheet'!A40001" },
+    ]);
+    expect(types(lex, "=Sheet1!AAAA1")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "=Sheet1!A0")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+  });
+
+  it("lexes a sheet-qualified whole-column or whole-row range past the limit as one identifier, not an error", () => {
+    expect(nonWs(lex, "=Sheet1!A:AAAA").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!A:AAAA" },
+    ]);
+    expect(types(lex, "=Sheet1!1:40001")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "=Sheet1!0:1")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "='My Sheet'!$A:$AAAA")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+  });
+
+  it("keeps in-limit sheet-qualified references as references and invalid text after a sheet prefix as an error", () => {
+    expect(types(lex, "=Sheet1!A1")).toEqual([TokenType.OPERATOR, TokenType.CELL_REF]);
+    expect(types(lex, "=Sheet1!A:ZZZ")).toEqual([TokenType.OPERATOR, TokenType.RANGE_REF]);
+    expect(types(lex, "=Sheet1!1:40000")).toEqual([TokenType.OPERATOR, TokenType.RANGE_REF]);
+    expect(nonWs(lex, "=Sheet1!+1").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.ERROR, value: "Sheet1!" },
+      { type: TokenType.OPERATOR, value: "+" },
+      { type: TokenType.NUMBER, value: "1" },
+    ]);
+  });
 });
