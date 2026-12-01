@@ -75,4 +75,29 @@ describe("Lexer reference limits", () => {
     expect(types(lex, "=1:40000")).toEqual([TokenType.OPERATOR, TokenType.RANGE_REF]);
     expect(types(lex, "=1:40001")).not.toContain(TokenType.RANGE_REF);
   });
+
+  it("lexes an absolute reference past the limit as one identifier, like a relative one", () => {
+    expect(nonWs(lex, "=$A$40001").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "$A$40001" },
+    ]);
+    expect(types(lex, "=$AAAA1")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "=A1:$A$40001")).toEqual([
+      TokenType.OPERATOR,
+      TokenType.CELL_REF,
+      TokenType.OPERATOR,
+      TokenType.IDENT,
+    ]);
+  });
+
+  it("does not lex row 0 as a reference", () => {
+    expect(nonWs(lex, "=A0").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "A0" },
+    ]);
+    expect(types(lex, "=$A$0")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "=A0:A2")).not.toContain(TokenType.RANGE_REF);
+    expect(types(lex, "=A0:A2").slice(0, 2)).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
+    expect(types(lex, "=0:1")).not.toContain(TokenType.RANGE_REF);
+  });
 });

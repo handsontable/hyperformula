@@ -37,7 +37,13 @@ export function isColumnInLimits(col: number, limits: ReferenceLimits): boolean 
 }
 
 export function isRowInLimits(row: number, limits: ReferenceLimits): boolean {
-  return row < limits.maxRows;
+  return row >= 0 && row < limits.maxRows;
+}
+
+export function matchCellText(text: string, pos: number): string | null {
+  const match = matchSticky(RE_CELL, text, pos);
+
+  return match && match.index === pos ? match[0] : null;
 }
 
 export function matchCell(text: string, pos: number, limits: ReferenceLimits): CellMatch | null {

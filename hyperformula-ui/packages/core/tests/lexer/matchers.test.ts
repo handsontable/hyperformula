@@ -162,6 +162,10 @@ describe("matchCell", () => {
   it("returns null when the row is at or past maxRows", () => {
     expect(matchCell("A1048577", 0, LIMITS)).toBeNull();
   });
+
+  it("returns null for row 0", () => {
+    expect(matchCell("A0", 0, LIMITS)).toBeNull();
+  });
 });
 
 describe("matchSheetPrefix", () => {

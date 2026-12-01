@@ -198,6 +198,18 @@ describe("FormulaEditor grid highlight recompute (HighlightController)", () => {
     destroy();
   });
 
+  it("pushes no grid highlight for '=A0' or '=$A$0'", () => {
+    const { host, adapter, destroy } = createEditorHarness();
+
+    typeInto(host, "=A0");
+    expect(adapter.highlights).toEqual([]);
+
+    typeInto(host, "=$A$0");
+    expect(adapter.highlights).toEqual([]);
+
+    destroy();
+  });
+
   it("pushes no grid highlight for a reference past the engine's maxRows", () => {
     class SmallHF {
       getConfig() {

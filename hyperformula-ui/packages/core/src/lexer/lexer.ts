@@ -7,6 +7,7 @@ import {
   isColumnInLimits,
   isRowInLimits,
   matchCell,
+  matchCellText,
   matchSheetPrefix,
   matchSticky,
 } from "./matchers";
@@ -320,6 +321,20 @@ export class Lexer {
             meta,
           });
           pos += cell.length;
+
+          continue;
+        }
+      } else {
+        const pastLimits = matchCellText(text, pos);
+
+        if (pastLimits?.includes("$") && text.charAt(pos + pastLimits.length) !== "(") {
+          tokens.push({
+            type: TokenType.IDENT,
+            value: pastLimits,
+            start,
+            end: start + pastLimits.length,
+          });
+          pos += pastLimits.length;
 
           continue;
         }
