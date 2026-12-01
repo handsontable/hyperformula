@@ -133,8 +133,6 @@ export class ErrorDescriptions {
     for (const [cell, id] of this.cellIds) {
       if (!this.container?.contains(cell)) {
         this.unlink(cell, id);
-      } else if (!idRefs(cell, DESCRIBEDBY).includes(id)) {
-        this.cellIds.delete(cell);
       }
     }
 
