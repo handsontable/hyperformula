@@ -8,6 +8,8 @@ A gated function or feature is gated on every path that reaches it, an alias inc
 
 `hyperformula/src/license/functionCapabilities.ts` decides which license keys can call a built-in function. Add every new built-in either to its group in `FUNCTION_GROUPS` or, if it belongs to no group, to `UNGROUPED_FUNCTIONS`. An ungrouped function is granted only by `fun:all` and by its own `fun:<name>` token. Both lists use canonical names: an alias needs no entry, because it is gated as its canonical function.
 
+The group is a product decision, not a technical one. The internal packaging specification, "HF function groups and packages", and its evidence spreadsheet set the group of every function, including functions not implemented yet. The spreadsheet's per-function `group` column decides; an empty `group` means `UNGROUPED_FUNCTIONS`. Look the function up there before you add it to the table. If the function is not listed, ask the product team which group it belongs to. Never pick a group yourself. Both documents are internal: don't link to them from this repository, and don't copy their contents into it.
+
 A built-in missing from the table escapes the entitlement check: every key that lets formulas evaluate can call it, including a key that grants no functions. The completeness check in the private test suite (`unit/license/capability-registry.spec.ts`) fails on such a function, but the public smoke tests do not.
 
 Group names are part of the license key format, so never rename a group or remove a function from one. Adding a function to a group grants it to every key that already carries that group's token.
