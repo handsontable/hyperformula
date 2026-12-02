@@ -1,7 +1,7 @@
 import { CN } from "../../theme/classNames";
 import { clear, createEl, createIcon } from "../dom";
 import type { IconsOptions, Phrases } from "../types";
-import { BasePopup } from "./basePopup";
+import { BasePopup, isActivationOf } from "./basePopup";
 import type { AnchorRect, SuggestionItem, SuggestionsHandlers, SuggestionsOptions } from "./types";
 
 const DATA_IDX = "data-idx";
@@ -100,7 +100,8 @@ export class SuggestionsPopup extends BasePopup {
   private readonly handlers: SuggestionsHandlers;
   private readonly options: Required<SuggestionsOptions>;
   private readonly listboxId: string;
-  private readonly onListMouseDown = (event: MouseEvent): void => this.handleListMouseDown(event);
+  private readonly onListMouseDown = (event: MouseEvent): void => event.preventDefault();
+  private readonly onListClick = (event: MouseEvent): void => this.handleListClick(event);
   private readonly onListMouseMove = (event: MouseEvent): void => this.handleListMouseMove(event);
 
   constructor(
@@ -152,6 +153,7 @@ export class SuggestionsPopup extends BasePopup {
     this.rowPool = [];
     this.rowMeta = [];
     this.renderListen(this.listEl, "mousedown", this.onListMouseDown);
+    this.renderListen(this.listEl, "click", this.onListClick);
     this.renderListen(this.listEl, "mousemove", this.onListMouseMove);
     this.syncRows();
     this.root.appendChild(this.listEl);
@@ -165,14 +167,20 @@ export class SuggestionsPopup extends BasePopup {
     return (target as HTMLElement).closest<HTMLElement>(`.${CN.suggestionsItem}`);
   }
 
-  private handleListMouseDown(event: MouseEvent): void {
-    const index = this.rowIndexOf(this.rowAt(event.target));
+  private handleListClick(event: MouseEvent): void {
+    const row = this.rowAt(event.target);
+    const pressTarget = this.takePressTarget();
+
+    if (!row || !isActivationOf(row, pressTarget, event)) {
+      return;
+    }
+
+    const index = this.rowIndexOf(row);
 
     if (index === null) {
       return;
     }
 
-    event.preventDefault();
     this.activeIndex = index;
     this.selectActive();
   }
