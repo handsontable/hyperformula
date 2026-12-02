@@ -436,6 +436,24 @@ describe("BasePopup", () => {
       host.remove();
     });
 
+    it("attachToHost clears a width cap the floating position set", () => {
+      const host = makeHost();
+      const popup = new TestPopup({
+        strategy: { compute: () => ({ left: 12, top: 0, maxWidth: 296 }) },
+      });
+
+      popup.open(anchor);
+      expect(host.ownerDocument.querySelector<HTMLElement>(".test-popup")?.style.maxWidth).toBe(
+        "296px",
+      );
+
+      popup.attachToHost(host);
+
+      expect(host.querySelector<HTMLElement>(".test-popup")?.style.maxWidth).toBe("");
+      popup.destroy();
+      host.remove();
+    });
+
     it("reposition() is a no-op while attached to a host", () => {
       const host = makeHost();
       const popup = new TestPopup();
