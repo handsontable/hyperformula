@@ -85,6 +85,8 @@ npm install hyperformula
 
 Once installed, you can use it to develop applications tailored to your specific business needs. Here, we've used it to craft a form that calculates mortgage payments using the `PMT` formula.
 
+HyperFormula needs a license key. Before you run the example, uncomment the `licenseKey` line and replace `your-license-key` with your license key. Without a valid key, functions return the `#LIC!` error, and license-gated methods, such as `addSheet()` and `copy()`, throw a `LicenseCapabilityMissingError`. For details, see [License key](guide/license-key.md).
+
 ```js
 import { HyperFormula } from 'hyperformula';
 
