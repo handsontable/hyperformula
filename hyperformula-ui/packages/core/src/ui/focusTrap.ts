@@ -94,7 +94,7 @@ export class FocusTrap {
 
     const result = this.focusNext(event.shiftKey);
 
-    if (result === "none") {
+    if (result === "none" || (result === "edge" && !this.onExit)) {
       return;
     }
 
