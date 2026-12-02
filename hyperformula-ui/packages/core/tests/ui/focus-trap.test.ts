@@ -125,6 +125,27 @@ describe("FocusTrap", () => {
     expect(document.activeElement).toBe(link);
   });
 
+  it("leaves Tab to the browser at either end when wrap is off and there is no onExit", () => {
+    const root = makeRoot('<a href="#one">one</a><button type="button">two</button>');
+    const trap = new FocusTrap(root, { wrap: false });
+    const link = root.querySelector("a") as HTMLElement;
+    const button = root.querySelector("button") as HTMLElement;
+
+    button.focus();
+    const forward = keydown(button, "Tab");
+
+    trap.interceptKeydown(forward);
+
+    expect(forward.defaultPrevented).toBe(false);
+
+    link.focus();
+    const backward = keydown(link, "Tab", { shiftKey: true });
+
+    trap.interceptKeydown(backward);
+
+    expect(backward.defaultPrevented).toBe(false);
+  });
+
   it("Shift+Tab from outside the focusables wraps to the last element", () => {
     const root = makeRoot('<a href="#one">one</a><button type="button">two</button><input />');
     const trap = new FocusTrap(root);
