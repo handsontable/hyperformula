@@ -682,6 +682,10 @@ export class DependencyGraph {
             this.addressMapping.setCell(address, vertex)
             this.graph.markNodeAsDirty(vertex)
           }
+        } else if (adjacentNode instanceof FormulaVertex && adjacentNode.runtimeDependencies?.some(dependency => dependency.vertex === rangeVertex)) {
+          // The range vertex moves with its cells, but a runtime dependency comes from an address that does not move,
+          // so the formula reads the range again.
+          this.graph.markNodeAsDirty(adjacentNode)
         }
       }
     }

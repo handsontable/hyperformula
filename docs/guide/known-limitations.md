@@ -184,7 +184,11 @@ A reference that INDIRECT returns behaves like the same reference typed into the
   console.log(hf.getCellValue({ sheet: 0, row: 0, col: 0 })); // 42, the value of B2
   ```
 
+* A relative R1C1 reference past an edge of the sheet returns a `#REF!` error: `=INDIRECT("R[-1]C", FALSE())` in row 1 returns `#REF!`, where Excel wraps the reference around to the last row.
+
 * Spill references (`"D1#"`) and references to other workbooks (`"[Book2.xlsx]Sheet1!B2"`) return a `#REF!` error.
+
+* OFFSET does not accept a reference that INDIRECT returns, because OFFSET is resolved at parse time (see the OFFSET function limitations above): `=OFFSET(INDIRECT("B1"), 1, 0)` stores a parser error, while `=OFFSET(B1, 1, 0)` returns the value of B2.
 
 * A range alone in a cell returns a `#VALUE!` error instead of spilling, as `=A1:A2` does.
 

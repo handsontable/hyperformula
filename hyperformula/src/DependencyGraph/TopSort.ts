@@ -42,7 +42,11 @@ export class TopSort<T> {
   private order: number[] = []
   private sccNonSingletons: boolean[] = []
   private finalized: boolean[] = []
-  private onPullPath: boolean[] = []
+  private onPullStack: boolean[] = []
+  private pullIndex: number[] = []
+  private pullLow: number[] = []
+  private pullCounter: number = 0
+  private readsItself: boolean[] = []
   private pendingPrecedents: Map<number, number[]> = new Map()
   private pullRequests: number[] = []
   /** Nodes a deferred node requested, still to be computed before it is retried. */
@@ -204,7 +208,8 @@ export class TopSort<T> {
    *
    * A node whose operating function returns DEFERRED has read a pending node P. P is pulled: its pending precedents
    * and then P itself are processed right away, from an explicit stack, and the node is retried. The main walk skips
-   * nodes that were already processed this way. A pull that reaches a node already on the pull path is a cycle.
+   * nodes that were already processed this way. Cycles among the pulled nodes are found as in Tarjan's algorithm, see
+   * {@link pullFor}.
    */
   private postprocess(modifiedNodeIds: number[], onCycle: (node: T) => void, operatingFunction: (node: T) => NodeProcessingResult): TopSortResult<T> {
     modifiedNodeIds.forEach((t: number) => {
@@ -228,39 +233,67 @@ export class TopSort<T> {
 
   /**
    * Called after the root node was deferred: computes the pending nodes it requested and retries it until it is
-   * finalized. Nodes on the stack form a chain: each one waits for the one above it, so reaching a node already on
-   * the stack is a cycle.
+   * finalized.
+   *
+   * The pulled nodes are walked depth first, like in Tarjan's algorithm: a node is computed once every pending node it
+   * reads is finalized. A node that reads a node still on the walk's stack is on a cycle with it; the nodes of a cycle
+   * stay pending until every node the cycle reads is computed, and then all get the cycle treatment together, so a
+   * node read by the cycle that also reads one of its nodes is found to be on it.
    */
   private pullFor(root: number, onCycle: (node: T) => void, operatingFunction: (node: T) => NodeProcessingResult): void {
-    const stack: number[] = [root]
-    this.onPullPath[root] = true
+    const path: number[] = []
+    const sccStack: number[] = []
+    const enter = (id: number) => {
+      this.pullIndex[id] = this.pullCounter
+      this.pullLow[id] = this.pullCounter
+      this.pullCounter++
+      path.push(id)
+      sccStack.push(id)
+      this.onPullStack[id] = true
+    }
+
+    enter(root)
     this.recordRequests(root)
 
-    while (stack.length > 0) {
-      const t = stack[stack.length - 1]
+    while (path.length > 0) {
+      const t = path[path.length - 1]
 
-      if (this.finalized[t] || this.nodesSparseArray[t] === undefined) {
-        stack.pop()
-        this.onPullPath[t] = false
-        this.requested.delete(t)
+      const next = this.takeNextUnvisited(t, this.requested.get(t)) ?? (t !== root ? this.takeNextUnvisited(t, this.pendingPrecedentsOf(t)) : undefined)
+      if (next !== undefined) {
+        enter(next)
         continue
       }
 
-      const next = this.nextRequested(t) ?? (t !== root ? this.nextPendingPrecedent(t) : undefined)
-      if (next !== undefined) {
-        if (this.onPullPath[next]) {
-          this.finalizeCycle(stack, next, onCycle)
-        } else {
-          stack.push(next)
-          this.onPullPath[next] = true
-        }
+      if (this.pullLow[t] < this.pullIndex[t]) {
+        // on a cycle with a node lower on the path: it gets the cycle treatment when that node's cycle is complete
+        path.pop()
+        const parent = path[path.length - 1]
+        this.pullLow[parent] = Math.min(this.pullLow[parent], this.pullLow[t])
+        continue
+      }
+
+      if (sccStack[sccStack.length - 1] !== t || this.readsItself[t]) {
+        // t and every node above it on the cycle stack form a cycle
+        let member: number
+        do {
+          member = sccStack.pop() as number
+          this.onPullStack[member] = false
+          this.requested.delete(member)
+          this.finalizeOnCycle(member, onCycle)
+        } while (member !== t)
+        path.pop()
         continue
       }
 
       this.pullRequests = []
       if (this.processNode(t, onCycle, operatingFunction) === NodeProcessingResult.DEFERRED) {
         this.recordRequests(t)
+        continue
       }
+      sccStack.pop()
+      this.onPullStack[t] = false
+      this.requested.delete(t)
+      path.pop()
     }
   }
 
@@ -276,54 +309,49 @@ export class TopSort<T> {
   }
 
   /**
-   * Returns a node the given node requested that is still pending, or undefined if there is none.
+   * Returns the pending precedents of a pulled node, collected once per node and consumed as they get finalized.
    */
-  private nextRequested(t: number): number | undefined {
-    const requested = this.requested.get(t)
-    if (requested === undefined) {
-      return undefined
-    }
-    while (requested.length > 0 && !this.isPending(requested[requested.length - 1])) {
-      requested.pop()
-    }
-    if (requested.length === 0) {
-      this.requested.delete(t)
-      return undefined
-    }
-    return requested[requested.length - 1]
-  }
-
-  /**
-   * Returns a precedent of a pulled node that is still pending, or undefined if there is none.
-   * The pending precedents are collected once per node and consumed as they get finalized.
-   */
-  private nextPendingPrecedent(t: number): number | undefined {
+  private pendingPrecedentsOf(t: number): number[] {
     let pending = this.pendingPrecedents.get(t)
     if (pending === undefined) {
       pending = this.precedentIds(t).filter(id => this.isPending(id))
       this.pendingPrecedents.set(t, pending)
     }
-    while (pending.length > 0 && !this.isPending(pending[pending.length - 1])) {
-      pending.pop()
-    }
-    return pending.length > 0 ? pending[pending.length - 1] : undefined
+    return pending
   }
 
   /**
-   * Gives every node on the pull path from the given node to the top of the stack the cycle treatment.
+   * Takes from the end of the list the next pending node the walk has not entered yet, removing the nodes before it.
+   * A removed node that is still on the cycle stack puts the given node on a cycle with it: it lowers the node's
+   * `pullLow`, and sets `readsItself` if it is the node itself.
    */
-  private finalizeCycle(stack: number[], from: number, onCycle: (node: T) => void): void {
-    for (let i = stack.indexOf(from); i < stack.length; i++) {
-      const t = stack[i]
-      if (this.finalized[t]) {
-        continue
+  private takeNextUnvisited(t: number, list: number[] | undefined): number | undefined {
+    while (list !== undefined && list.length > 0) {
+      const id = list[list.length - 1]
+      if (!this.isPending(id) || this.nodesSparseArray[id] === undefined) {
+        list.pop()
+      } else if (this.onPullStack[id]) {
+        if (id === t) {
+          this.readsItself[t] = true
+        }
+        this.pullLow[t] = Math.min(this.pullLow[t], this.pullIndex[id])
+        list.pop()
+      } else {
+        return id
       }
-      const node = this.nodesSparseArray[t]
-      this.cycled.push(node)
-      onCycle(node)
-      this.getAdjacentNodeIds(t).forEach((s: number) => this.shouldBeUpdatedMapping[s] = true)
-      this.finalized[t] = true
     }
+    return undefined
+  }
+
+  /**
+   * Gives a node on a cycle the cycle treatment: finalizes it and marks the nodes that read it for update.
+   */
+  private finalizeOnCycle(t: number, onCycle: (node: T) => void): void {
+    const node = this.nodesSparseArray[t]
+    this.cycled.push(node)
+    onCycle(node)
+    this.getAdjacentNodeIds(t).forEach((s: number) => this.shouldBeUpdatedMapping[s] = true)
+    this.finalized[t] = true
   }
 
   /**
@@ -338,10 +366,7 @@ export class TopSort<T> {
     // Array.includes() is O(n) operation, which makes the whole algorithm O(n^2).
     // Idea for improvement: use Set<T>[] instead of number[][] for edgesSparseArray.
     if (this.sccNonSingletons[t] || adjacentNodes.includes(t)) {
-      this.cycled.push(node)
-      onCycle(node)
-      adjacentNodes.forEach((s: number) => this.shouldBeUpdatedMapping[s] = true)
-      this.finalized[t] = true
+      this.finalizeOnCycle(t, onCycle)
       return NodeProcessingResult.CHANGED
     }
 

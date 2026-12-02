@@ -15,7 +15,7 @@ import {
   simpleColumnRangeFromString,
   simpleRowRangeFromString,
 } from '../../parser/addressRepresentationConverters'
-import {RANGE_OPERATOR} from '../../parser/parser-consts'
+import {RANGE_OPERATOR, SHEET_NAME_PATTERN} from '../../parser/parser-consts'
 import {SimpleRangeValue} from '../../SimpleRangeValue'
 import {EVALUATION_DEFERRED} from '../EvaluationDeferred'
 import {InterpreterState} from '../InterpreterState'
@@ -26,6 +26,19 @@ import {FunctionArgumentType, FunctionPlugin, FunctionPluginTypecheck, Implement
 const R1C1_CELL = /^R(\[-?\d+\]|\d+)?C(\[-?\d+\]|\d+)?$/i
 const R1C1_ROW = /^R(\[-?\d+\]|\d+)?$/i
 const R1C1_COLUMN = /^C(\[-?\d+\]|\d+)?$/i
+const SHEET_NAME_PREFIX = new RegExp(`^${SHEET_NAME_PATTERN}`)
+
+/**
+ * The text of a reference split at the "!" that ends its sheet name.
+ */
+interface ReferenceText {
+  /** The sheet name without quotes, or undefined if the text names no sheet. */
+  sheetName: Maybe<string>,
+  /** The reference after the sheet name, without the spaces and line feeds that Excel ignores after the "!". */
+  reference: string,
+  /** The reference after the sheet name as written: Excel ignores no spaces before whole rows ("Sheet1! 1:2"). */
+  writtenReference: string,
+}
 
 /**
  * Converts the number after R or C to a 0-based index: an absolute 1-based number, a relative [offset] from the base,
@@ -61,6 +74,20 @@ function r1c1Index(pattern: RegExp, text: string, base: number): Maybe<number> {
 }
 
 /**
+ * Parses both corners of a reference with the given parser; a single cell, row or column is both corners.
+ * Returns undefined if the reference has more than two corners or the parser rejects one.
+ */
+function parseCorners<T>(reference: string, parseCorner: (corner: string) => Maybe<T>): Maybe<[T, T]> {
+  const corners = reference.split(RANGE_OPERATOR)
+  if (corners.length > 2) {
+    return undefined
+  }
+  const start = parseCorner(corners[0])
+  const end = parseCorner(corners[corners.length - 1])
+  return start === undefined || end === undefined ? undefined : [start, end]
+}
+
+/**
  * Returns the range with its corners in order, like Excel: "B2:A1" is A1:B2, "C:B" is B:C. Whole columns and rows stay
  * whole columns and rows; any other range stays a range of cells, so a coordinate that overflowed to Infinity (a row
  * number of 309 digits) exceeds the sheet limits instead of passing for a whole column or row.
@@ -92,6 +119,27 @@ function trimTrailingSpacesAndLineFeeds(text: string): string {
 }
 
 /**
+ * Removes leading spaces and line feeds. Anchored at the start, this regex takes linear time.
+ */
+function trimLeadingSpacesAndLineFeeds(text: string): string {
+  return text.replace(/^[ \n]+/, '')
+}
+
+/**
+ * Removes the spaces and line feeds around ":" between two cells ("A1 : B2"), as Excel does. Excel keeps them between
+ * whole columns or rows ("A: B" is invalid), so the text stays as it is unless `isCell` accepts both corners.
+ */
+function trimAroundRangeOperator(reference: string, isCell: (corner: string) => boolean): string {
+  const corners = reference.split(RANGE_OPERATOR)
+  if (corners.length !== 2) {
+    return reference
+  }
+  const start = trimTrailingSpacesAndLineFeeds(corners[0])
+  const end = trimLeadingSpacesAndLineFeeds(corners[1])
+  return isCell(start) && isCell(end) ? `${start}${RANGE_OPERATOR}${end}` : reference
+}
+
+/**
  * Removes the quotes around a sheet name like 'My Sheet', where '' stands for one quote.
  */
 function unquoteSheetName(name: string): string {
@@ -101,13 +149,30 @@ function unquoteSheetName(name: string): string {
   return name
 }
 
+/**
+ * Splits the text at the "!" after its sheet name, if it starts with one; a name with spaces needs quotes ('My
+ * Sheet'!A1). Returns undefined if any other "!" follows, as Excel rejects a sheet name at the end of a range
+ * ("Sheet1!A1:Sheet1!B2") or one it cannot read.
+ */
+function splitAtSheetName(text: string): Maybe<ReferenceText> {
+  const prefix = SHEET_NAME_PREFIX.exec(text)
+  const writtenReference = prefix === null ? text : text.slice(prefix[0].length)
+  if (writtenReference.includes('!')) {
+    return undefined
+  }
+  if (prefix === null) {
+    return {sheetName: undefined, reference: writtenReference, writtenReference}
+  }
+  return {sheetName: unquoteSheetName(prefix[1]), reference: trimLeadingSpacesAndLineFeeds(writtenReference), writtenReference}
+}
+
 export class IndirectPlugin extends FunctionPlugin implements FunctionPluginTypecheck<IndirectPlugin> {
   public static implementedFunctions: ImplementedFunctions = {
     'INDIRECT': {
       method: 'indirect',
       parameters: [
         {argumentType: FunctionArgumentType.STRING},
-        {argumentType: FunctionArgumentType.BOOLEAN, optionalArg: true, defaultValue: true, emptyAsDefault: true},
+        {argumentType: FunctionArgumentType.BOOLEAN, optionalArg: true, defaultValue: true},
       ],
       // Not volatile: a formula is recomputed through the edges to its selector and to the cell it read. Edits that
       // change what an address points to without changing a cell (structure, sheets) mark it dirty instead.
@@ -120,35 +185,50 @@ export class IndirectPlugin extends FunctionPlugin implements FunctionPluginType
    * Corresponds to INDIRECT(ref_text, [a1])
    *
    * Returns the value of the cell, or the range, whose address is given as text. Supports A1 addresses of single
-   * cells, of ranges and of whole columns and rows, optionally with a sheet name, and names of named expressions that
-   * refer to a cell or range. With a1 = FALSE, the text is an R1C1 reference to a cell, a range, or whole columns or
-   * rows, or a name. Trailing spaces and line feeds in the text are ignored.
+   * cells, of ranges and of whole columns and rows, and names of named expressions that refer to a cell or range.
+   * With a1 = FALSE, the text is an R1C1 reference to a cell, a range, or whole columns or rows, or a name. Any of them
+   * may start with a sheet name; before a name, it picks the name defined for that sheet, else the workbook's.
+   * Trailing spaces and line feeds in the text are ignored, as Excel does, and so are those after the sheet name
+   * (except before whole rows) and around the ":" of a range of cells.
    *
    * @param ast
    * @param state
    */
   public indirect(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
     return this.runFunction(ast.args, state, this.metadata('INDIRECT'), (text: string, a1: boolean): InterpreterValue => {
-      const refText = trimTrailingSpacesAndLineFeeds(text)
-      const resolveSheet = (sheetName: string) => this.dependencyGraph.sheetMapping.getSheetId(sheetName)
-
-      if (!a1) {
-        const range = this.r1c1Reference(refText, state.formulaAddress) ?? namedReference(this.dependencyGraph, refText, state.formulaAddress.sheet)
-        return this.readReference(range, state)
+      const referenceText = splitAtSheetName(trimTrailingSpacesAndLineFeeds(text))
+      if (referenceText === undefined) {
+        return new CellError(ErrorType.REF, ErrorMessage.BadRef)
+      }
+      const sheet = referenceText.sheetName === undefined
+        ? state.formulaAddress.sheet
+        : this.dependencyGraph.sheetMapping.getSheetId(referenceText.sheetName)
+      if (sheet === undefined) {
+        return new CellError(ErrorType.REF, ErrorMessage.BadRef)
       }
 
-      const address = simpleCellAddressFromString(resolveSheet, refText, state.formulaAddress.sheet)
-
-      if (address !== undefined) {
-        return this.readReference(simpleCellRange(address, address), state)
-      }
-
-      const range = simpleCellRangeFromString(resolveSheet, refText, state.formulaAddress.sheet)
-        ?? simpleColumnRangeFromString(resolveSheet, refText, state.formulaAddress.sheet)
-        ?? simpleRowRangeFromString(resolveSheet, refText, state.formulaAddress.sheet)
-        ?? namedReference(this.dependencyGraph, refText, state.formulaAddress.sheet)
+      const range = (a1 ? this.a1Reference(referenceText, sheet) : this.r1c1Reference(referenceText, sheet, state.formulaAddress))
+        ?? namedReference(this.dependencyGraph, referenceText.reference, sheet)
       return this.readReference(range, state)
     })
+  }
+
+  /**
+   * Parses an A1 reference on the given sheet to a cell, a range of cells, or whole columns or rows: B2, B2:C3, B:C,
+   * 2:3. Returns undefined if the text is not such a reference.
+   */
+  private a1Reference({reference, writtenReference}: ReferenceText, sheet: number): Maybe<SimpleCellRange> {
+    // The text names no sheet any more, so the parsers below never resolve one.
+    const resolveSheet = (sheetName: string) => this.dependencyGraph.sheetMapping.getSheetId(sheetName)
+    const cells = trimAroundRangeOperator(reference, corner => simpleCellAddressFromString(resolveSheet, corner, sheet) !== undefined)
+
+    const address = simpleCellAddressFromString(resolveSheet, cells, sheet)
+    if (address !== undefined) {
+      return simpleCellRange(address, address)
+    }
+    return simpleCellRangeFromString(resolveSheet, cells, sheet)
+      ?? simpleColumnRangeFromString(resolveSheet, reference, sheet)
+      ?? simpleRowRangeFromString(resolveSheet, writtenReference, sheet)
   }
 
   /**
@@ -178,44 +258,24 @@ export class IndirectPlugin extends FunctionPlugin implements FunctionPluginType
   }
 
   /**
-   * Parses an R1C1 reference to a cell, a range of cells, or whole rows or columns, optionally with a sheet name:
-   * R2C3, R[-1]C[2] (relative to the formula's cell), RC (the formula's own cell), R1C1:R2C2, R2, C[-1]:C2.
-   * Returns undefined if the text is not such a reference or names an unknown sheet.
+   * Parses an R1C1 reference on the given sheet to a cell, a range of cells, or whole rows or columns: R2C3,
+   * R[-1]C[2] (relative to the formula's cell), RC (the formula's own cell), R1C1:R2C2, R2, C[-1]:C2.
+   * Returns undefined if the text is not such a reference.
    */
-  private r1c1Reference(text: string, formulaAddress: SimpleCellAddress): Maybe<SimpleCellRange> {
-    const sheetSeparator = text.lastIndexOf('!')
-    let sheet = formulaAddress.sheet
-    let reference = text
-    if (sheetSeparator >= 0) {
-      const sheetId = this.dependencyGraph.sheetMapping.getSheetId(unquoteSheetName(text.slice(0, sheetSeparator)))
-      if (sheetId === undefined) {
-        return undefined
-      }
-      sheet = sheetId
-      reference = text.slice(sheetSeparator + 1)
+  private r1c1Reference({reference, writtenReference}: ReferenceText, sheet: number, formulaAddress: SimpleCellAddress): Maybe<SimpleCellRange> {
+    const cells = parseCorners(
+      trimAroundRangeOperator(reference, corner => R1C1_CELL.test(corner)),
+      corner => r1c1CellAddress(corner, sheet, formulaAddress),
+    )
+    if (cells !== undefined) {
+      return simpleCellRange(cells[0], cells[1])
     }
-    const corners = reference.split(RANGE_OPERATOR)
-    if (corners.length > 2) {
-      return undefined
+    const rows = parseCorners(writtenReference, corner => r1c1Index(R1C1_ROW, corner, formulaAddress.row))
+    if (rows !== undefined) {
+      return new AbsoluteRowRange(sheet, rows[0], rows[1])
     }
-    const [first, last = first] = corners
-
-    const start = r1c1CellAddress(first, sheet, formulaAddress)
-    const end = r1c1CellAddress(last, sheet, formulaAddress)
-    if (start !== undefined && end !== undefined) {
-      return simpleCellRange(start, end)
-    }
-    const startRow = r1c1Index(R1C1_ROW, first, formulaAddress.row)
-    const endRow = r1c1Index(R1C1_ROW, last, formulaAddress.row)
-    if (startRow !== undefined && endRow !== undefined) {
-      return new AbsoluteRowRange(sheet, startRow, endRow)
-    }
-    const startColumn = r1c1Index(R1C1_COLUMN, first, formulaAddress.col)
-    const endColumn = r1c1Index(R1C1_COLUMN, last, formulaAddress.col)
-    if (startColumn !== undefined && endColumn !== undefined) {
-      return new AbsoluteColumnRange(sheet, startColumn, endColumn)
-    }
-    return undefined
+    const columns = parseCorners(reference, corner => r1c1Index(R1C1_COLUMN, corner, formulaAddress.col))
+    return columns === undefined ? undefined : new AbsoluteColumnRange(sheet, columns[0], columns[1])
   }
 
   /**
@@ -249,10 +309,6 @@ export class IndirectPlugin extends FunctionPlugin implements FunctionPluginType
 
     if (pass === undefined || state.formulaVertex === undefined || pass.dependent !== state.formulaVertex) {
       return this.dependencyGraph.getCellValue(address)
-    }
-
-    if (this.dependencyGraph.addressMapping.getCell(address) === state.formulaVertex) {
-      return new CellError(ErrorType.CYCLE, undefined, state.formulaVertex)
     }
 
     const vertex = pass.recordDependency(address)
