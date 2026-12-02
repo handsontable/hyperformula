@@ -142,7 +142,7 @@ For every release, the first one included.
    npm run check:types --workspace=hyperformula-ui/packages/core
    ```
 
-   The pack lists `LICENSE.txt`, `README.md`, `DOCS.md`, the `migration-from-*.md` guides, `package.json`, `dist/` and `src/`, and nothing from the shared configuration, the demo or the end-to-end suite. `dist/index.js` and `dist/index.d.ts` must be there. The type check must show no problem for `node16 (from ESM)` or `bundler`.
+   The pack lists `LICENSE.txt`, `README.md`, `DOCS.md`, `package.json`, `dist/` and `src/`, and nothing from the shared configuration, the demo or the end-to-end suite. `dist/index.js` and `dist/index.d.ts` must be there. The type check must show no problem for `node16 (from ESM)` or `bundler`.
 
 8. Publish:
 
