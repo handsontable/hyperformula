@@ -814,6 +814,22 @@ describe("FormulaBar single-editor host switch", () => {
     editor.destroy();
   });
 
+  it("seeds beginEdit with the current formula plus the typed character on a printable key", () => {
+    const container = document.createElement("div");
+    const { adapter } = makeBarAdapter({
+      getActiveCell: activeCellAtOrigin,
+      getCellFormula: () => "=A1+",
+    });
+    const editor = makeEditor(adapter);
+    const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
+
+    pressOnPlaceholder(container, "1");
+
+    expect(adapter.beginEdit).toHaveBeenCalledWith(expect.anything(), "=A1+1");
+    controller.destroy();
+    editor.destroy();
+  });
+
   it("does not begin an edit when the placeholder only receives focus", () => {
     const container = document.createElement("div");
     const { adapter } = makeBarAdapter({
