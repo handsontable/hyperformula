@@ -29,7 +29,8 @@
     "dist",
     "!dist/.tsbuildinfo",
     "src",
-    "DOCS.md"
+    "DOCS.md",
+    "migration-from-0.3-to-0.4.md"
   ],
   "scripts": {
     "build": "npm run build:styles && rspack build && npm run build:types",
