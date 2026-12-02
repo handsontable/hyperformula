@@ -18,8 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed screen readers staying silent when typing changed the first suggestion, because the active suggestion kept the same id. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 - Fixed the function help's scrollable text having no role or name when it took focus. It is now a region named by the function signature. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 - Fixed the function help, which has a fixed width of 320px, running past the edge of a narrower viewport. It now shrinks to fit. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
-
-### Fixed
 - Fixed screen readers not reading a formula error after its error popup closed, and reading the error code twice and the full engine message while it was open. An error cell's `aria-describedby` now always lists a hidden node with the first sentence of the message, for example `Function name FOO not recognized.`, and the cell no longer gets `aria-errormessage`. [#1914](https://github.com/handsontable/hyperformula/pull/1914)
 
 ## [0.3.7] - 2026-11-23
