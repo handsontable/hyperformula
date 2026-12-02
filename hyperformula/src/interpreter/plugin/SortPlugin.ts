@@ -160,11 +160,6 @@ export class SortPlugin extends FunctionPlugin implements FunctionPluginTypechec
           return new CellError(ErrorType.VALUE, ErrorMessage.BadMode)
         }
 
-        // Same guard as in SORT: an empty array has no rows to reorder and cannot be built into a range.
-        if (array.data.length === 0 || array.data[0].length === 0) {
-          return new CellError(ErrorType.NA, ErrorMessage.EmptyRange)
-        }
-
         const axes = sortKeys.map(({byArray}) => SortPlugin.sortAxis(array, byArray))
         const sortedAxes = axes.filter((axis) => axis !== 'none')
 

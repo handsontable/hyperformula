@@ -197,6 +197,8 @@ To remove the differences, create [custom implementations](custom-functions.md) 
 | RANK.AVG      | =RANK.AVG(5, 5)                                                |            1 |   Not checked |    Not accepted |
 | RANK.AVG      | =RANK.AVG(40, A1:C1*2)<br>where A1:C1: 10, 20, 30; `useArrayArithmetic: true` |            2 |   Not checked |    Not accepted |
 | RANK.AVG      | =RANK.AVG(2, A1:B2, "12")<br>where A1:B2: 1, 3, 2, 4           |            2 |   Not checked |           VALUE |
+| INDEX         | =INDEX(Data!A:A, 2)<br>where the Data sheet is empty           | REF (the column is read as one cell) | Empty cell | 0 |
+| MEDIAN        | =MEDIAN(Data!A:A)<br>where the Data sheet is empty             | 0 (the column is read as one blank cell, which counts as 0) | NUM | NUM |
 
 A few of the rows above share a root cause worth stating once:
 

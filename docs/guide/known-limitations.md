@@ -26,7 +26,7 @@ returns a cycle error regardless of whether TRUE or FALSE causes
 a circular reference.
 * Named ranges behave differently depending on where they are used in a formula. For details, see [Using named ranges in formulas](named-expressions.md#using-named-ranges-in-formulas).
 * [Custom functions](custom-functions.md) don't automatically recalculate the size of their [result arrays](custom-functions.md#return-an-array-of-data) when the formula dependencies change.
-* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
+* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column, and one row on a sheet with no cells, where a whole row covers one column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
   * a value is added to the source, below the data the formula was first calculated with,
   * a value is written below the last used row of the source's sheet, in any column: the formula returns `#SPILL!` the next time it is calculated,
   * more values match a `FILTER` condition.
