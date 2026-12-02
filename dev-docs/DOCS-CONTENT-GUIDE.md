@@ -94,7 +94,8 @@ Treat **every page as page one.**
   finish, that information belongs on the page, not behind the link.
 5. **Author the frontmatter.** Every page gets a specific `title` and a one-sentence
   `description` that names the concept (this becomes the meta description and helps
-    scoping). Titles describe the *thing*, not the category: "WebSocket configuration"
+    scoping). A page without one gets its first prose paragraph, cut at 160 characters
+    (`docs/src/route-data.mjs`), which is rarely as precise. Titles describe the *thing*, not the category: "WebSocket configuration"
     → good; "Configuration" → bad. Give the file a meaningful slug
     (`custom-functions.md`, not `page3.md`).
 
@@ -229,7 +230,7 @@ Put essential steps in the body, not hidden inside a tip.
 - Embed a live example with `:::example{#example1}` and its four files, each on its own
 line as `@[code](@/docs/examples/<guide>/example1.html)`, and the same for the `.css`,
 `.js` and `.ts`. The page runs the HTML, CSS and JavaScript against the CDN build's global
-`HyperFormula`, and its "Source code" toggle shows all four files. Write the `.ts` and generate
+`HyperFormula`, and its "Source code" toggle shows the JavaScript, HTML and CSS. Write the `.ts` and generate
 the `.js` with `npm run docs:code-examples:generate-js -- examples/<guide>/example1.ts`. Put the
 imports between `/* start:skip-in-compilation */` and `/* end:skip-in-compilation */`: the page
 drops them. Put what only the page needs in their place, such as
