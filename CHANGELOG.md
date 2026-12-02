@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Fixed the parser rejecting formulas with the function-name prefixes that Excel writes into `.xlsx` files (e.g. `_xlfn.XLOOKUP`), which are now ignored and left out of `getCellFormula()`. [#1655](https://github.com/handsontable/hyperformula/issues/1655)
 - Fixed approximate `MATCH`, `VLOOKUP` and `HLOOKUP`, and `XLOOKUP` with `search_mode` 2 or -2, misordering text that differs in letter case or accents, e.g. `=MATCH("é", A1:A3, 1)` over a, é, f now returns `2` instead of `1`. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
+- Fixed array formulas loaded with `buildFromArray` or `buildFromSheets` never recalculating for a volatile function (`RAND`, `RANDBETWEEN`, `NOW`, `TODAY`), or for `ROW` and `COLUMN` after rows or columns are added or removed. [#1933](https://github.com/handsontable/hyperformula/pull/1933)
 - Fixed formulas that refer to a whole column or row of a sheet with no cells, such as `=VSTACK(Sheet2!A:A)` or `=TAKE(Sheet2!A:A, 1)`, throwing an exception or returning an error. Such a column or row now reads as one blank cell, as it does on a sheet with one row or column, so other formulas that read it change too (e.g. `=COUNTBLANK(Sheet2!A:A)` now returns `1` instead of `#N/A`, `=-Sheet2!A:A` returns `0` instead of `#VALUE!`, and `=MEDIAN(Sheet2!A:A)` returns `0` instead of `#NUM!`). [#1908](https://github.com/handsontable/hyperformula/pull/1908)
 
 ## [4.0.0] - 2026-12-02
