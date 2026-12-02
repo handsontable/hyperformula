@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vit
 import { CN } from "../../../src/theme/classNames";
 import { DEFAULT_PHRASES } from "../../../src/ui/phrases";
 import { orderSuggestionItems, SuggestionsPopup } from "../../../src/ui/popup/suggestionsPopup";
-import { sel } from "../../helpers";
+import { clickElement, sel } from "../../helpers";
 
 describe("orderSuggestionItems", () => {
   it("ranks prefix matches before substring matches, stable within each tier", () => {
@@ -392,15 +392,88 @@ describe("SuggestionsPopup", () => {
     popup.show([{ value: "SUM" }], { left: 0, top: 0, width: 0, height: 20, direction: "ltr" });
     const staleRow = document.body.querySelector(sel(CN.suggestionsItem)) as HTMLElement;
     popup.close();
-    staleRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(staleRow);
 
     expect(selected).toEqual([]);
 
     popup.show([{ value: "AVG" }], { left: 0, top: 0, width: 0, height: 20, direction: "ltr" });
     const freshRow = document.body.querySelector(sel(CN.suggestionsItem)) as HTMLElement;
-    freshRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(freshRow);
 
     expect(selected).toEqual(["AVG"]);
+  });
+
+  it("keeps the suggestion unaccepted and the editor focused while a row is only pressed", () => {
+    popup.show([{ value: "SUM" }], { left: 0, top: 0, width: 0, height: 20, direction: "ltr" });
+    const row = document.body.querySelector(sel(CN.suggestionsItem)) as HTMLElement;
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+
+    row.dispatchEvent(mouseDown);
+
+    expect(mouseDown.defaultPrevented).toBe(true);
+    expect(selected).toEqual([]);
+    expect(popup.isVisible()).toBe(true);
+  });
+
+  it("accepts the clicked row, not the active one", () => {
+    popup.show([{ value: "SUM" }, { value: "SUMIF" }], {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 20,
+      direction: "ltr",
+    });
+    const secondRow = document.body.querySelectorAll<HTMLElement>(sel(CN.suggestionsItem))[1];
+
+    if (!secondRow) {
+      throw new Error("expected a second row");
+    }
+
+    clickElement(secondRow);
+
+    expect(selected).toEqual(["SUMIF"]);
+    expect(popup.isVisible()).toBe(false);
+  });
+
+  it("accepts nothing when the press starts on one row and the click lands on another", () => {
+    popup.show([{ value: "SUM" }, { value: "SUMIF" }], {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 20,
+      direction: "ltr",
+    });
+    const [firstRow, secondRow] = Array.from(
+      document.body.querySelectorAll<HTMLElement>(sel(CN.suggestionsItem)),
+    );
+
+    if (!firstRow || !secondRow) {
+      throw new Error("expected two rows");
+    }
+
+    firstRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    secondRow.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+
+    expect(selected).toEqual([]);
+    expect(popup.isVisible()).toBe(true);
+  });
+
+  it("accepts a row clicked without a pointer press, as assistive tech sends", () => {
+    popup.show([{ value: "SUM" }], { left: 0, top: 0, width: 0, height: 20, direction: "ltr" });
+    const row = document.body.querySelector(sel(CN.suggestionsItem)) as HTMLElement;
+
+    row.click();
+
+    expect(selected).toEqual(["SUM"]);
+  });
+
+  it("accepts nothing on a click with no press on the same row", () => {
+    popup.show([{ value: "SUM" }], { left: 0, top: 0, width: 0, height: 20, direction: "ltr" });
+    const row = document.body.querySelector(sel(CN.suggestionsItem)) as HTMLElement;
+
+    row.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+
+    expect(selected).toEqual([]);
   });
 
   it("scopes the listbox role to the option list with an accessible name", () => {
@@ -458,7 +531,7 @@ describe("SuggestionsPopup", () => {
       throw new Error("expected second suggestion row");
     }
 
-    secondRow.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(secondRow);
 
     expect(selected).toEqual(["AVERAGE"]);
   });

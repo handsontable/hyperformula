@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CN } from "../../src/theme/classNames";
 import {
   blurEditor,
+  clickElement,
   createEditorHarness,
   keyUp,
   press,
@@ -157,7 +158,7 @@ function clickPopupClose(className: string): void {
     throw new Error(`expected a close button inside ${className}`);
   }
 
-  closeButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  clickElement(closeButton);
 }
 
 describe("PopupController", () => {
