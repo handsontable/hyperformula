@@ -130,7 +130,7 @@
     "babel-plugin-transform-inline-environment-variables": "^0.4.4",
     "core-js": "^3.39.0",
     "cross-env": "^7.0.3",
-    "env-cmd": "^10.1.0",
+    "env-cmd": "^11.0.0",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-jasmine": "^4.2.2",
