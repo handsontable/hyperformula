@@ -1,3 +1,4 @@
+import { resolveEditStartKey } from "../adapter/keyboard";
 import { EventManager } from "../events";
 import { nToComments } from "../kernel/commentTransform";
 import { Lexer } from "../lexer";
@@ -7,8 +8,6 @@ import { createEl, createIcon } from "../ui/dom";
 import { DEFAULT_PHRASES } from "../ui/phrases";
 import { VisualOverlay } from "../ui/text/visualOverlay";
 import type { IconsOptions, Phrases } from "../ui/types";
-
-const EDIT_START_KEYS = new Set(["Enter", "F2"]);
 
 /**
  * Options for {@link FormulaBarCell}.
@@ -104,20 +103,17 @@ export class FormulaBarCell {
   }
 
   private handleIdleKeyDown(event: KeyboardEvent, onActivate: () => void): void {
-    if (event.isComposing || event.ctrlKey || event.metaKey) {
+    const intent = event.isComposing ? null : resolveEditStartKey(event);
+
+    if (!intent) {
       return;
     }
 
-    if (EDIT_START_KEYS.has(event.key)) {
+    if (intent.seed === undefined) {
       event.preventDefault();
-      onActivate();
-
-      return;
     }
 
-    if (event.key.length === 1) {
-      onActivate();
-    }
+    onActivate();
   }
 
   /** The mount the shared editor `attachTo`'s while the edit is bar-hosted. */
