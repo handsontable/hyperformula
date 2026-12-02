@@ -164,6 +164,30 @@ describe("FormulaBarCell", () => {
     expect(onActivate).not.toHaveBeenCalled();
   });
 
+  it("activates on an AltGraph character, which reports Ctrl and Alt together", () => {
+    const { idleEl, onActivate } = cell();
+
+    idleEl.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ą", ctrlKey: true, altKey: true, bubbles: true }),
+    );
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not activate on Ctrl+Enter or a Ctrl or Cmd shortcut", () => {
+    const { idleEl, onActivate } = cell();
+
+    for (const init of [
+      { key: "Enter", ctrlKey: true },
+      { key: "c", ctrlKey: true },
+      { key: "v", metaKey: true },
+    ]) {
+      idleEl.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true }));
+    }
+
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
   it("removes the placeholder from the tab order while the overlay editor is shown", () => {
     const { idleEl, formulaCell } = cell();
 
