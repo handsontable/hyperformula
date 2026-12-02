@@ -128,6 +128,31 @@ describe("Lexer reference limits", () => {
     expect(types(lex, "='My Sheet'!$A:$AAAA")).toEqual([TokenType.OPERATOR, TokenType.IDENT]);
   });
 
+  it("lexes a sheet-qualified range whose start is past the limit as one identifier through its end", () => {
+    expect(nonWs(lex, "=Sheet1!A40001:A1").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!A40001:A1" },
+    ]);
+    expect(nonWs(lex, "=Sheet1!AAAA1:B2").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!AAAA1:B2" },
+    ]);
+    expect(nonWs(lex, "='My Sheet'!A0:$B$2").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "'My Sheet'!A0:$B$2" },
+    ]);
+    expect(nonWs(lex, "=Sheet1!A40001:A1+B1").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.IDENT, value: "Sheet1!A40001:A1" },
+      { type: TokenType.OPERATOR, value: "+" },
+      { type: TokenType.CELL_REF, value: "B1" },
+    ]);
+    expect(nonWs(lex, "=Sheet1!A1:B2").map(({ type, value }) => ({ type, value }))).toEqual([
+      { type: TokenType.OPERATOR, value: "=" },
+      { type: TokenType.RANGE_REF, value: "Sheet1!A1:B2" },
+    ]);
+  });
+
   it("keeps in-limit sheet-qualified references as references and invalid text after a sheet prefix as an error", () => {
     expect(types(lex, "=Sheet1!A1")).toEqual([TokenType.OPERATOR, TokenType.CELL_REF]);
     expect(types(lex, "=Sheet1!A:ZZZ")).toEqual([TokenType.OPERATOR, TokenType.RANGE_REF]);

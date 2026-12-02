@@ -259,4 +259,19 @@ describe("FormulaEditor grid highlight recompute (HighlightController)", () => {
 
     destroy();
   });
+
+  it("pushes no grid highlight for a sheet-qualified range whose start is past the limit", () => {
+    const { host, adapter, destroy } = createEditorHarness({
+      hyperformula: new OtherSheetHF() as never,
+      sheetId: 0,
+    });
+
+    typeInto(host, "=Sheet1!A40001:A1");
+    expect(adapter.highlights).toEqual([]);
+
+    typeInto(host, "=Sheet1!AAAA1:B2");
+    expect(adapter.highlights).toEqual([]);
+
+    destroy();
+  });
 });
