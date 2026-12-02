@@ -187,6 +187,7 @@ export abstract class BasePopup {
     this.root.style.left = "";
     this.root.style.top = "";
     this.root.style.maxHeight = "";
+    this.root.style.maxWidth = "";
     this.closeButton?.remove();
     container.appendChild(this.root);
   }
