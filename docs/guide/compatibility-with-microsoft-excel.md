@@ -1,5 +1,6 @@
 ---
 title: "Compatibility with Microsoft Excel"
+description: "Configure HyperFormula for nearly full compatibility with Microsoft Excel formulas and calculation results."
 tags:
   - MS Excel
   - missing Excel functions
@@ -23,7 +24,7 @@ Still, with the right configuration, you can achieve nearly full compatibility.
 
 ### Excel function coverage
 
-HyperFormula implements **350 out of 515 Excel functions** (68% coverage), as of version 3.1.0 and Excel 2024. This means that **165 Excel functions** (32%) are not yet available in HyperFormula.
+HyperFormula implements **433 out of 515 Excel functions** (84% coverage), as of version 4.0.0 and Excel 2024. This means that **82 Excel functions** (16%) are not yet available in HyperFormula.
 
 Additionally, HyperFormula includes some functions that are not part of Excel's standard function set, bringing the total number of available functions to **{{ $page.functionsCount }}**.
 
