@@ -1,4 +1,6 @@
 ---
+title: "Migrating from 0.6 to 1.0"
+description: "Upgrade HyperFormula from 0.6.x to 1.0.x: the new license key, sheetName to sheetId, and the matrix to array renames."
 tags:
   - migration
   - migrate
@@ -7,8 +9,6 @@ tags:
   - agpl-v3
   - v1.0
 ---
-
-# Migrating from 0.6 to 1.0
 
 To upgrade your HyperFormula version from 0.6.x to 1.0.x, follow this guide.
 

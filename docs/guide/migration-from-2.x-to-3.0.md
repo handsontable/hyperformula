@@ -1,4 +1,6 @@
 ---
+title: "Migrating from 2.x to 3.0"
+description: "Upgrade HyperFormula from 2.x to 3.0: new language import paths, the removed binarySearchThreshold, and the new precisionRounding default."
 tags:
   - migration
   - migrate
@@ -11,8 +13,6 @@ tags:
   - moduleResolution
   - bundlers
 ---
-
-# Migrating from 2.x to 3.0
 
 To upgrade your HyperFormula version from 2.x.x to 3.0.0, follow this guide.
 
