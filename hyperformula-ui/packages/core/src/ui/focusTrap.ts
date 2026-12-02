@@ -6,18 +6,21 @@ const FOCUSABLE_SELECTOR =
 export interface FocusTrapOptions {
   onExit?: () => void;
   exitKeys?: string[];
+  wrap?: boolean;
 }
 
 export class FocusTrap {
   private readonly onExit: (() => void) | undefined;
   private readonly exitKeys: string[];
+  private readonly wrap: boolean;
 
   constructor(
     private readonly root: HTMLElement,
-    { onExit, exitKeys = ["Escape"] }: FocusTrapOptions = {},
+    { onExit, exitKeys = ["Escape"], wrap = true }: FocusTrapOptions = {},
   ) {
     this.onExit = onExit;
     this.exitKeys = exitKeys;
+    this.wrap = wrap;
   }
 
   private focusableElements(): HTMLElement[] {
@@ -31,11 +34,11 @@ export class FocusTrap {
     );
   }
 
-  private focusNext(backward = false): boolean {
+  private focusNext(backward = false): "moved" | "edge" | "none" {
     const focusables = this.focusableElements();
 
     if (focusables.length === 0) {
-      return false;
+      return "none";
     }
 
     const currentIndex = focusables.indexOf(
@@ -45,15 +48,19 @@ export class FocusTrap {
     if (currentIndex === -1) {
       focusables[backward ? focusables.length - 1 : 0]?.focus();
 
-      return true;
+      return "moved";
     }
 
     const step = backward ? -1 : 1;
-    const nextIndex = (currentIndex + step + focusables.length) % focusables.length;
+    const nextIndex = currentIndex + step;
 
-    focusables[nextIndex]?.focus();
+    if (!this.wrap && (nextIndex < 0 || nextIndex >= focusables.length)) {
+      return "edge";
+    }
 
-    return true;
+    focusables[(nextIndex + focusables.length) % focusables.length]?.focus();
+
+    return "moved";
   }
 
   focusFirst(): boolean {
@@ -85,9 +92,17 @@ export class FocusTrap {
       return;
     }
 
-    if (this.focusNext(event.shiftKey)) {
-      event.preventDefault();
-      event.stopPropagation();
+    const result = this.focusNext(event.shiftKey);
+
+    if (result === "none") {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (result === "edge") {
+      this.onExit?.();
     }
   }
 }
