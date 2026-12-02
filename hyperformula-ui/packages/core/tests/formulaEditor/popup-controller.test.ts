@@ -202,6 +202,22 @@ describe("PopupController", () => {
     destroy();
   });
 
+  it("keeps suggestions closed when the caret moves to the end of a name before other text", () => {
+    const onCommit = vi.fn();
+    const { host, destroy } = createPopupHarness({ onCommit });
+
+    typeInto(host, "=SUM(A1,SUMIF)");
+    moveCaretTo(host, 13);
+
+    expect(suggestionsVisible()).toBe(false);
+
+    press(host, "Enter");
+
+    expect(onCommit).toHaveBeenCalledWith("=SUM(A1,SUMIF)", "down");
+
+    destroy();
+  });
+
   it("keeps suggestions closed when the caret moves to the end of an existing function name", () => {
     const onCommit = vi.fn();
     const { host, destroy } = createPopupHarness({ onCommit });
