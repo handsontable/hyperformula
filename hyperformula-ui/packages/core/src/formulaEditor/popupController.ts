@@ -1,5 +1,4 @@
 import { TokenType } from "../lexer/tokens";
-import type { Token } from "../lexer/types";
 import { CN } from "../theme/classNames";
 import { activeCallContext, currentFunctionPrefix } from "../ui/caret/tokenContext";
 import { findAncestor, viewOf } from "../ui/dom";
@@ -118,7 +117,7 @@ export class PopupController {
       !this.suggestionsSuppressed &&
       prefixContext !== null &&
       prefixContext.prefix.length > 0 &&
-      !(this.caretMovedSinceEdit && this.prefixIsFunctionName(tokens, prefixContext.start));
+      !(this.caretMovedSinceEdit && tokens.some((token) => token.start === offset));
     const fnHelpEligible = !this.fnHelpSuppressed && callContext !== null;
 
     if (!suggestionsEligible && !fnHelpEligible) {
@@ -189,10 +188,6 @@ export class PopupController {
       this.fnHelpSuppressed = false;
       this.ctx.fnHelp.close();
     }
-  }
-
-  private prefixIsFunctionName(tokens: Token[], start: number): boolean {
-    return tokens.some((token) => token.start === start && token.type === TokenType.FUNCTION);
   }
 
   applySuggestionSelection(item: SuggestionItem): void {
