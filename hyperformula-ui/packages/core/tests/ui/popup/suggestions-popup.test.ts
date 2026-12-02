@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { CN } from "../../../src/theme/classNames";
 import { DEFAULT_PHRASES } from "../../../src/ui/phrases";
 import { orderSuggestionItems, SuggestionsPopup } from "../../../src/ui/popup/suggestionsPopup";
@@ -109,6 +109,112 @@ describe("SuggestionsPopup", () => {
 
     expect(document.getElementById(lastState.activeOptionId)).not.toBeNull();
     ariaPopup.destroy();
+  });
+
+  it("changes aria-activedescendant when a refilter puts a different suggestion first", () => {
+    const anchor = { left: 0, top: 0, width: 0, height: 20, direction: "ltr" as const };
+    const activeIds: Array<string | null> = [];
+    const ariaPopup = new SuggestionsPopup({
+      onSelect: () => {},
+      onExplicitClose: () => {},
+      onAriaStateChange: (state) => activeIds.push(state.activeOptionId),
+    });
+
+    onTestFinished(() => ariaPopup.destroy());
+
+    ariaPopup.show([{ value: "SUM" }, { value: "SUMIF" }], anchor, "SU");
+    const beforeId = activeIds[activeIds.length - 1];
+
+    ariaPopup.show([{ value: "SUMIF" }], anchor, "SUMI");
+    const afterId = activeIds[activeIds.length - 1];
+
+    if (!beforeId || !afterId) {
+      throw new Error("expected an active option id before and after the refilter");
+    }
+
+    expect(afterId).not.toBe(beforeId);
+    expect(document.getElementById(afterId)?.textContent).toBe("SUMIF");
+  });
+
+  it("gives each suggestion an id that is stable across refilters", () => {
+    const anchor = { left: 0, top: 0, width: 0, height: 20, direction: "ltr" as const };
+
+    popup.show([{ value: "SUM" }, { value: "SUMIF" }], anchor);
+    const sumIfId = document.body.querySelectorAll(sel(CN.suggestionsItem))[1]?.id;
+
+    popup.show([{ value: "SUMIF" }], anchor);
+    const refilteredId = document.body.querySelector(sel(CN.suggestionsItem))?.id;
+
+    expect(sumIfId).toBeTruthy();
+    expect(refilteredId).toBe(sumIfId);
+  });
+
+  it("gives a function and a named expression with the same name different ids", () => {
+    popup.show([{ value: "TAX" }, { value: "TAX", kind: "named" }], {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 20,
+      direction: "ltr",
+    });
+    const ids = Array.from(
+      document.body.querySelectorAll(sel(CN.suggestionsItem)),
+      (row) => row.id,
+    );
+
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it("escapes names into distinct ids that are safe to use as CSS selectors", () => {
+    const names = ["CHISQ.DIST", "CHISQ_DIST", "CHISQ-DIST", "CHISQ\\DIST", "CHISQDIST"];
+
+    popup.show(
+      names.map((value) => ({ value })),
+      { left: 0, top: 0, width: 0, height: 20, direction: "ltr" },
+    );
+    const ids = Array.from(
+      document.body.querySelectorAll(sel(CN.suggestionsItem)),
+      (row) => row.id,
+    );
+
+    expect(new Set(ids).size).toBe(names.length);
+
+    for (const id of ids) {
+      expect(id).toMatch(/^[A-Za-z][A-Za-z0-9_-]*$/);
+    }
+  });
+
+  it("keeps option ids unique when the same suggestion is listed twice", () => {
+    popup.show([{ value: "SUM" }, { value: "SUM" }], {
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 20,
+      direction: "ltr",
+    });
+    const ids = Array.from(
+      document.body.querySelectorAll(sel(CN.suggestionsItem)),
+      (row) => row.id,
+    );
+
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it("scopes option ids to the popup instance", () => {
+    const anchor = { left: 0, top: 0, width: 0, height: 20, direction: "ltr" as const };
+    const otherPopup = new SuggestionsPopup({ onSelect: () => {}, onExplicitClose: () => {} });
+
+    onTestFinished(() => otherPopup.destroy());
+
+    popup.show([{ value: "SUM" }], anchor);
+    otherPopup.show([{ value: "SUM" }], anchor);
+    const ids = Array.from(
+      document.body.querySelectorAll(sel(CN.suggestionsItem)),
+      (row) => row.id,
+    );
+
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
   });
 
   it("move cycles and wraps", () => {

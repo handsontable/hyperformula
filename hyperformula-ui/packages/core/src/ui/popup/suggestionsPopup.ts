@@ -8,6 +8,29 @@ const DATA_IDX = "data-idx";
 
 let listboxIdCounter = 0;
 
+function idSegment(value: string): string {
+  let segment = "";
+
+  for (const char of value) {
+    segment += /[A-Za-z0-9]/.test(char) ? char : `_${char.codePointAt(0)?.toString(16)}_`;
+  }
+
+  return segment;
+}
+
+function buildOptionIds(listboxId: string, items: SuggestionItem[]): string[] {
+  const seen = new Map<string, number>();
+
+  return items.map((item) => {
+    const baseId = `${listboxId}-${item.kind ?? "function"}-${idSegment(item.value)}`;
+    const occurrence = (seen.get(baseId) ?? 0) + 1;
+
+    seen.set(baseId, occurrence);
+
+    return occurrence === 1 ? baseId : `${baseId}-${occurrence}`;
+  });
+}
+
 export function orderSuggestionItems(items: SuggestionItem[], prefix: string): SuggestionItem[] {
   if (!prefix) {
     return items;
@@ -66,6 +89,7 @@ interface SuggestionRowMeta {
 
 export class SuggestionsPopup extends BasePopup {
   private items: SuggestionItem[] = [];
+  private optionIds: string[] = [];
   private activeIndex = 0;
   private prefix = "";
   private lastMouseX = -1;
@@ -104,17 +128,13 @@ export class SuggestionsPopup extends BasePopup {
     this.options = resolvedOptions;
   }
 
-  private optionId(index: number): string {
-    return `${this.listboxId}-option-${index}`;
-  }
-
   private emitAriaState(): void {
     const expanded = this.isVisible();
 
     this.handlers.onAriaStateChange?.({
       expanded,
       listboxId: this.listboxId,
-      activeOptionId: expanded ? this.optionId(this.activeIndex) : null,
+      activeOptionId: expanded ? (this.optionIds[this.activeIndex] ?? null) : null,
     });
   }
 
@@ -141,9 +161,12 @@ export class SuggestionsPopup extends BasePopup {
     }
   }
 
+  private rowAt(target: EventTarget | null): HTMLElement | null {
+    return (target as HTMLElement).closest<HTMLElement>(`.${CN.suggestionsItem}`);
+  }
+
   private handleListMouseDown(event: MouseEvent): void {
-    const row = (event.target as HTMLElement).closest<HTMLElement>(`.${CN.suggestionsItem}`);
-    const index = this.rowIndexOf(row);
+    const index = this.rowIndexOf(this.rowAt(event.target));
 
     if (index === null) {
       return;
@@ -164,8 +187,7 @@ export class SuggestionsPopup extends BasePopup {
     this.lastMouseX = clientX;
     this.lastMouseY = clientY;
 
-    const row = (event.target as HTMLElement).closest<HTMLElement>(`.${CN.suggestionsItem}`);
-    const index = this.rowIndexOf(row);
+    const index = this.rowIndexOf(this.rowAt(event.target));
 
     if (index === null || this.activeIndex === index) {
       return;
@@ -224,12 +246,12 @@ export class SuggestionsPopup extends BasePopup {
     row.classList.toggle(CN.suggestionsItemNamed, item.kind === "named");
     row.classList.toggle(CN.suggestionsItemActive, isActive);
     row.setAttribute("aria-selected", isActive ? "true" : "false");
+    row.id = this.optionIds[index] ?? "";
   }
 
   private createRow(index: number, item: SuggestionItem): HTMLElement {
     const row = createEl("div", {
       class: CN.suggestionsItem,
-      id: this.optionId(index),
       role: "option",
       [DATA_IDX]: index,
     });
@@ -361,6 +383,7 @@ export class SuggestionsPopup extends BasePopup {
     }
 
     this.items = items;
+    this.optionIds = buildOptionIds(this.listboxId, items);
     this.prefix = prefix;
 
     if (this.isVisible()) {
