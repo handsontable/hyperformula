@@ -17,7 +17,7 @@ HyperFormula adheres to
 
 ## 4.0.0
 
-**Release date: December 1, 2026**
+**Release date: December 2, 2026**
 
 ### Changed
 
