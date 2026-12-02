@@ -8,6 +8,8 @@ import { DEFAULT_PHRASES } from "../ui/phrases";
 import { VisualOverlay } from "../ui/text/visualOverlay";
 import type { IconsOptions, Phrases } from "../ui/types";
 
+const EDIT_START_KEYS = new Set(["Enter", "F2"]);
+
 /**
  * Options for {@link FormulaBarCell}.
  *
@@ -17,7 +19,10 @@ export interface FormulaBarCellOptions {
   /** Function names used to color the idle formula view. */
   knownFunctions: ReadonlySet<string>;
 
-  /** Fires when the idle view is clicked to start a bar-initiated edit. */
+  /**
+   * Fires to start a bar-initiated edit: on a click on the idle view, or on Enter, F2 or a
+   * printable key while it has focus. Focus alone does not fire it.
+   */
   onActivate: () => void;
 
   /**
@@ -90,12 +95,29 @@ export class FormulaBarCell {
 
     const scope = this.events.createScope("formula-cell", { stopPropagation: true });
 
-    scope.listen(this.idleEl, "mousedown", (event: MouseEvent) => {
-      event.preventDefault();
-      options.onActivate();
-    });
-    scope.listen(this.idleEl, "focus", () => options.onActivate());
+    scope.listen(this.idleEl, "mousedown", (event: MouseEvent) => event.preventDefault());
+    scope.listen(this.idleEl, "click", () => options.onActivate());
+    scope.listen(this.idleEl, "keydown", (event: KeyboardEvent) =>
+      this.handleIdleKeyDown(event, options.onActivate),
+    );
     scope.activate();
+  }
+
+  private handleIdleKeyDown(event: KeyboardEvent, onActivate: () => void): void {
+    if (event.isComposing || event.ctrlKey || event.metaKey) {
+      return;
+    }
+
+    if (EDIT_START_KEYS.has(event.key)) {
+      event.preventDefault();
+      onActivate();
+
+      return;
+    }
+
+    if (event.key.length === 1) {
+      onActivate();
+    }
   }
 
   /** The mount the shared editor `attachTo`'s while the edit is bar-hosted. */
