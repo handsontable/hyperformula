@@ -62,6 +62,10 @@ The defaults are declared on `:root` in a stylesheet injected after yours, so an
 
 The public API is listed in [`DOCS.md`](DOCS.md).
 
+## Upgrading
+
+Breaking changes between versions and how to update your code: [Migrating from 0.3 to 0.4](migration-from-0.3-to-0.4.md).
+
 ## License
 
 MIT. See [`LICENSE.txt`](LICENSE.txt).
