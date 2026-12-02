@@ -116,7 +116,7 @@
     "@babel/preset-react": "^7.25.9",
     "@babel/preset-typescript": "^7.26.0",
     "@babel/register": "^7.25.9",
-    "@babel/runtime": "^7.26.0",
+    "@babel/runtime": "^8.1.4",
     "@types/exceljs": "^0.5.3",
     "@types/jasmine": "^5.1.4",
     "@types/jest": "^26.0.24",
