@@ -1,4 +1,6 @@
 ---
+title: "Basic operations"
+description: "Add, remove, move, and update cells, rows, columns, and sheets in HyperFormula, with references updated automatically."
 tags:
   - CRUD
   - insert rows
@@ -10,8 +12,6 @@ tags:
   - sheet tabs
   - NoSheetWithIdError
 ---
-
-# Basic operations
 
 HyperFormula can perform efficient **CRUD** operations on the workbook.
 You can apply these operations to various workbook elements, such as:
@@ -238,7 +238,7 @@ const changes = hfInstance.setColumnOrder(0, [1, 2, 0]);
 
 ## Cells
 
-::: tip
+:::tip
 By default, cells are identified using a [`SimpleCellAddress`](../api/interfaces/simplecelladdress) which
 consists of a sheet ID, column ID, and row ID, like this:
 `{ sheet: 0, col: 0, row: 0 }`
@@ -340,8 +340,9 @@ try {
 
 ## isItPossibleTo* methods
 
-There are also methods that you may find useful to call in pair with
-the above-mentioned operations. These methods are prefixed with
+Most sheet, row, column, and cell operations on this page (for example,
+`addSheet`, `removeRows`, or `moveCells`) have a matching method that
+checks whether the operation can be performed. These methods are prefixed with
 `isItPossibleTo*` whose sole purpose is to check if the desired
 operation is possible. They all return a simple `boolean` value.
 You will find it handy when you want to give the user a more generic
@@ -356,7 +357,9 @@ easily check if that action is allowed, and if it is not, throw an error.
 // an instance with some example data
 const hfInstance = HyperFormula.buildFromArray([
  ['1', '2'],
-], { licenseKey: 'gpl-v3' });
+], {
+  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/?tab=hyperformula
+});
 
 // a variable used to carry the message for the user
 let messageUsedInUI;
@@ -395,7 +398,9 @@ const hf = HyperFormula.buildFromArray([
   [1],
   ['=SUM(A1:A2)'],
   ['=COUNTBLANK(A1:A3)'],
-], { licenseKey: 'gpl-v3' });
+], {
+  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/?tab=hyperformula
+});
 
 // insert an empty row between the row 0 and the row 1
 const changes = hf.addRows(0, [1, 1]);
@@ -422,7 +427,7 @@ console.log(changes);
 
 This demo presents several basic operations integrated with a sample UI.
 
-::: example #example1 --html 1 --css 2 --js 3 --ts 4
+:::example{#example1}
 
 @[code](@/docs/examples/basic-operations/example1.html)
 

@@ -1,4 +1,6 @@
 ---
+title: "Volatile functions"
+description: "Which HyperFormula functions are volatile, and which actions make cells that depend on them recalculate."
 tags:
   - recalculation triggers
   - recalculate
@@ -8,8 +10,6 @@ tags:
   - TODAY
   - dirty
 ---
-
-# Volatile functions
 
 If you work with spreadsheet software regularly, then you've probably
 heard about Volatile Functions. They are distinctive because they

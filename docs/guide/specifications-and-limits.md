@@ -1,4 +1,6 @@
 ---
+title: "Specifications and limits"
+description: "The maximum sheet, cell, and calculation limits of HyperFormula."
 tags:
   - maxRows
   - maxColumns
@@ -9,8 +11,6 @@ tags:
   - iterative calculation
   - floating point
 ---
-
-# Specifications and limits
 
 The following table presents the limits of features. Many of them
 are bounded only by system resources. This means the actual

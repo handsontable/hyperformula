@@ -1,12 +1,12 @@
 ---
+title: "Order of precedence"
+description: "The order in which HyperFormula evaluates operators in a formula, and how parentheses change it."
 tags:
   - operator precedence
   - order of operations
   - parenthesis
   - brackets
 ---
-
-# Order of precedence
 
 HyperFormula supports multiple [operators](types-of-operators.md) that
 can be used to perform mathematical operations in a formula. These

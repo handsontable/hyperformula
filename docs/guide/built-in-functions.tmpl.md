@@ -1,4 +1,7 @@
 ---
+title: "Built-in functions"
+description: "Browse the full list of HyperFormula built-in functions, grouped by category, with syntax and descriptions."
+editUrl: false
 tags:
   - supported functions
   - function syntax
@@ -6,26 +9,8 @@ tags:
   - statistics
 ---
 
-# Built-in functions
-
-<!--
-The below dummy div uses a CSS class to alter the .page layout for the current page without any additional customization of VuePress.
-It makes the page wider to accommodate large tables
--->
+<!-- Widens the page for its large tables: see `.widePage` in `docs/src/styles/custom.css`. -->
 <div class="widePage"></div>
-<style>
-.page:has(.widePage) .theme-default-content:not(.custom), /* markdown content */
-.page:has(.widePage) .page-edit, /* footer containing the "Help us improve the page" link */
-.page:has(.widePage) .page-nav /* footer links to the next and prev page */ {
-  max-width: 1200px !important; /* override default max-width of 740px for this page */
-}
-/* Make wide tables horizontally scrollable on narrow screens */
-.page:has(.widePage) table {
-  display: block !important;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-</style>
 
 ## Overview
 
@@ -48,7 +33,12 @@ The latest version of HyperFormula has an extensive collection of
 
 _Some categories such as compatibility and cube are yet to be supported._
 
-::: tip
+Some functions behave differently from Microsoft Excel or Google Sheets, for example in their
+supported arguments, rounding, or error values. Before you rely on a function's exact Excel
+behavior, check it in the [list of differences](list-of-differences.md) and in
+[known limitations](known-limitations.md#nuances-of-the-implemented-functions).
+
+:::tip
 You can modify the built-in functions or create your own, by adding a [custom function](custom-functions.md).
 :::
 
