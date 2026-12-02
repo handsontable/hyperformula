@@ -127,14 +127,15 @@ describe("FormulaBarCell", () => {
     "=",
     "1",
     " ",
-  ])("activates on the printable key %j and leaves it for the editor to insert", (key) => {
+  ])("activates on the printable key %j and hands the character over", (key) => {
     const { idleEl, onActivate } = cell();
     const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
 
     idleEl.dispatchEvent(event);
 
     expect(onActivate).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBe(false);
+    expect(onActivate).toHaveBeenCalledWith(key);
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it.each([

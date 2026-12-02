@@ -20,9 +20,10 @@ export interface FormulaBarCellOptions {
 
   /**
    * Fires to start a bar-initiated edit: on a click on the idle view, or on Enter, F2 or a
-   * printable key while it has focus. Focus alone does not fire it.
+   * printable key while it has focus. Focus alone does not fire it. A printable key passes its
+   * character as `typed`.
    */
-  onActivate: () => void;
+  onActivate: (typed?: string) => void;
 
   /**
    * Lexer separator overrides matching the engine's locale.
@@ -102,18 +103,15 @@ export class FormulaBarCell {
     scope.activate();
   }
 
-  private handleIdleKeyDown(event: KeyboardEvent, onActivate: () => void): void {
+  private handleIdleKeyDown(event: KeyboardEvent, onActivate: (typed?: string) => void): void {
     const intent = event.isComposing ? null : resolveEditStartKey(event);
 
     if (!intent) {
       return;
     }
 
-    if (intent.seed === undefined) {
-      event.preventDefault();
-    }
-
-    onActivate();
+    event.preventDefault();
+    onActivate(intent.seed);
   }
 
   /** The mount the shared editor `attachTo`'s while the edit is bar-hosted. */
