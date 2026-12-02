@@ -85,6 +85,55 @@ describe("BottomViewportAnchoredStrategy", () => {
 
     expect(position.left).toBe(12);
   });
+
+  it("does not cap the width when the popup fits the viewport", () => {
+    const anchor = { left: 100, top: 200, height: 20, width: 0, direction: "ltr" as const };
+    const popupRect = { width: 200, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, viewport);
+
+    expect(position.maxWidth).toBeUndefined();
+  });
+
+  it("caps the width and keeps both edges inside a viewport narrower than the popup", () => {
+    const narrow = { width: 300, height: 800 };
+    const anchor = { left: 100, top: 200, height: 20, width: 0, direction: "ltr" as const };
+    const popupRect = { width: 320, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, narrow);
+
+    expect(position.maxWidth).toBe(276);
+    expect(position.left).toBe(12);
+  });
+
+  it("caps the width and keeps both edges inside a narrow viewport in RTL", () => {
+    const narrow = { width: 300, height: 800 };
+    const anchor = { left: 260, top: 200, height: 20, width: 80, direction: "rtl" as const };
+    const popupRect = { width: 320, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, narrow);
+
+    expect(position.maxWidth).toBe(276);
+    expect(position.left).toBe(12);
+  });
+
+  it("clamps the left edge when an LTR anchor starts left of the viewport", () => {
+    const anchor = { left: -40, top: 200, height: 20, width: 0, direction: "ltr" as const };
+    const popupRect = { width: 200, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, viewport);
+
+    expect(position.left).toBe(12);
+  });
+
+  it("clamps the right edge when an RTL anchor ends right of the viewport", () => {
+    const anchor = { left: 900, top: 200, height: 20, width: 200, direction: "rtl" as const };
+    const popupRect = { width: 200, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, viewport);
+
+    expect(position.left).toBe(788);
+  });
 });
 
 describe("EndViewportAnchoredStrategy", () => {
