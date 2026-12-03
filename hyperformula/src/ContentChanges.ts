@@ -3,7 +3,7 @@
  * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
-import {addressKey, SimpleCellAddress} from './Cell'
+import {addressKey, CellError, SimpleCellAddress} from './Cell'
 import {InterpreterValue} from './interpreter/InterpreterValue'
 import {SimpleRangeValue} from './SimpleRangeValue'
 
@@ -56,6 +56,19 @@ export class ContentChanges {
 
   public isEmpty(): boolean {
     return this.changes.size === 0
+  }
+
+  /**
+   * Replaces each error value in the list with the result of `fn`.
+   *
+   * @param {function} fn - maps an error to the error the change should carry instead
+   */
+  public mapErrorValues(fn: (error: CellError) => CellError): void {
+    for (const change of this.changes.values()) {
+      if (change.value instanceof CellError) {
+        change.value = fn(change.value)
+      }
+    }
   }
 
   private add(address: SimpleCellAddress, change: CellValueChange) {
