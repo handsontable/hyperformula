@@ -137,11 +137,8 @@ export class UniquePlugin extends FunctionPlugin implements FunctionPluginTypech
     return undefined
   }
 
-  /** Transposes a 2-D array (rows <-> columns). */
+  /** Transposes a 2-D array (rows <-> columns) that has at least one row, as every range value does. */
   private static transpose(data: InternalScalarValue[][]): InternalScalarValue[][] {
-    if (data.length === 0) {
-      return []
-    }
     const height = data.length
     const width = data[0].length
     const result: InternalScalarValue[][] = []

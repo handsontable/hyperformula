@@ -839,7 +839,7 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
       return new ArraySize(indexCount, keptLength)
     }
 
-    if (startsOutsideFirstLine || effectiveKeptLength < 1) {
+    if (startsOutsideFirstLine) {
       return ArraySize.error()
     }
 
@@ -1215,9 +1215,7 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
    * upper bound otherwise, because `ignore` can only remove elements; the
    * cells a shorter result leaves unused stay blank. An invalid literal
    * `ignore` or `scan_by_column` is reported as an invalid size, so the
-   * formula evaluates to its error instead of reserving space. So is a
-   * source with no elements, such as a whole column of an empty sheet,
-   * because an array result cannot be reserved with no cells.
+   * formula evaluates to its error instead of reserving space.
    *
    * A whole-column source of TOCOL (a whole-row source of TOROW) runs along
    * the result and is measured by its effective size. While blank cells may
@@ -1232,7 +1230,9 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
    * predicted as unbounded, such as `A:A+0`, has no sheet to check and is
    * measured by the configured sheet limits, so it follows the same rule. A
    * computed source predicted with a finite size, such as `DROP(A:A, 1)` in
-   * the first row, keeps that size.
+   * the first row, keeps that size. No source is predicted as empty: a range
+   * covers at least one cell, even on an empty sheet, and a function whose
+   * result would be empty predicts an invalid size itself.
    *
    * A whole-column source of TOROW runs across the result instead. While
    * blank cells may be kept, the result is as long as the sheet is tall,
@@ -1287,10 +1287,6 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
     }
 
     const length = height * width
-    if (length < 1) {
-      return ArraySize.error()
-    }
-
     return toColumn ? new ArraySize(1, length) : new ArraySize(length, 1)
   }
 
@@ -1300,7 +1296,8 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
    * only when it starts in the first row (column); elsewhere its unbounded
    * dimension is kept, so that array-space validation reports a spill error.
    * In the first row (column), or for a dimension the rule does not apply to,
-   * an unbounded dimension is replaced by the source's effective size.
+   * an unbounded dimension is replaced by the source's effective size, which
+   * is at least 1, even for a whole column or row of an empty sheet.
    *
    * @param {Ast} source - The source expression, measured when a dimension is unbounded.
    * @param {InterpreterState} state - The formula state whose address anchors the spill.
@@ -1308,7 +1305,7 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
    * @param {number} height - The predicted height, possibly unbounded.
    * @param {boolean} widthReachesSheetEdge - Whether an unbounded width must start in the first column.
    * @param {boolean} heightReachesSheetEdge - Whether an unbounded height must start in the first row.
-   * @returns {ArraySize} The predicted size, an unbounded one that will not fit, or an invalid size when empty.
+   * @returns {ArraySize} The predicted size, or an unbounded one that will not fit.
    * @internal
    */
   private sizeAtSheetEdge(
@@ -1329,10 +1326,6 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
     const effectiveSourceSize = this.effectiveSourceSize(source, state)
     const effectiveHeight = Number.isFinite(height) ? height : effectiveSourceSize.height
     const effectiveWidth = Number.isFinite(width) ? width : effectiveSourceSize.width
-
-    if (effectiveHeight < 1 || effectiveWidth < 1) {
-      return ArraySize.error()
-    }
 
     // A fresh size: a reference's size would make the formula a single cell.
     return new ArraySize(effectiveWidth, effectiveHeight)
