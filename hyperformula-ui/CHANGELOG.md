@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-03
+
 ### Changed
 - Changed the `hyperformula` peer dependency from `^3.0.0` to `>=3.0.0`, so `hyperformula-ui` installs next to HyperFormula 4. [#1919](https://github.com/handsontable/hyperformula/pull/1919)
 
