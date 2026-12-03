@@ -179,20 +179,34 @@ export class RangeMapping {
     })
   }
 
-  public moveRangesInsideSourceRange(sourceRange: AbsoluteCellRange, toRight: number, toBottom: number, toSheet: number) {
-    this.updateVerticesFromSheet(sourceRange.sheet, (key: string, vertex: RangeVertex) => {
+  /**
+   * Moves the ranges that lie inside sourceRange.
+   * A moved range can land on a range that stays in place: the mapping keeps the range already there,
+   * and the pair [range kept in the mapping, moved range] is returned for the caller to merge.
+   */
+  public moveRangesInsideSourceRange(sourceRange: AbsoluteCellRange, toRight: number, toBottom: number, toSheet: number): [RangeVertex, RangeVertex][] {
+    const movedVertices: RangeVertex[] = []
+    for (const [key, vertex] of this.entriesFromSheet(sourceRange.sheet)) {
       if (sourceRange.containsRange(vertex.range)) {
-        vertex.range.shiftByColumns(toRight)
-        vertex.range.shiftByRows(toBottom)
-        vertex.range.moveToSheet(toSheet)
-        return {
-          changedSize: false,
-          vertex: vertex
-        }
-      } else {
-        return undefined
+        this.removeByKey(sourceRange.sheet, key)
+        movedVertices.push(vertex)
       }
-    })
+    }
+
+    const verticesToMerge: [RangeVertex, RangeVertex][] = []
+    for (const vertex of movedVertices) {
+      vertex.range.shiftByColumns(toRight)
+      vertex.range.shiftByRows(toBottom)
+      vertex.range.moveToSheet(toSheet)
+      const existingVertex = this.getRangeVertex(vertex.start, vertex.end)
+      if (existingVertex !== undefined) {
+        verticesToMerge.push([existingVertex, vertex])
+      } else {
+        this.addOrUpdateVertex(vertex)
+      }
+    }
+
+    return verticesToMerge
   }
 
   public* rangesInSheet(sheet: number): IterableIterator<RangeVertex> {
