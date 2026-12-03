@@ -6,7 +6,7 @@
 import {AbsoluteCellRange, SimpleCellRange, simpleCellRange} from '../AbsoluteCellRange'
 import {absolutizeDependencies} from '../absolutizeDependencies'
 import {ArraySize} from '../ArraySize'
-import {CellError, equalSimpleCellAddress, ErrorType, isSimpleCellAddress, simpleCellAddress, SimpleCellAddress} from '../Cell'
+import {CellError, ErrorType, isSimpleCellAddress, simpleCellAddress, SimpleCellAddress} from '../Cell'
 import {RawCellContent} from '../CellContentParser'
 import {CellDependency} from '../CellDependency'
 import {Config} from '../Config'
@@ -54,8 +54,8 @@ export class DependencyGraph {
   private changes: ContentChanges = ContentChanges.empty()
   /** Set while `recordingOverwrites` runs; receives every cell an array spill overwrites. */
   private overwriteRecorder?: (address: SimpleCellAddress) => void
-  /** Cells that arrays left when rows or columns were added inside them; see `connectCellsVacatedByArrays`. */
-  private cellsVacatedByArrays: Map<ArrayFormulaVertex, SimpleCellAddress[]> = new Map()
+  /** The block of cells each array left when rows or columns were added inside it; see `connectCellsVacatedByArrays`. */
+  private cellsVacatedByArrays: Map<ArrayFormulaVertex, AbsoluteCellRange> = new Map()
   public readonly sheetReferenceRegistrar: SheetReferenceRegistrar
 
   constructor(
@@ -482,31 +482,68 @@ export class DependencyGraph {
    */
   public connectCellsVacatedByArrays(): void {
     const cellsVacatedByArrays = this.cellsVacatedByArrays
+    if (cellsVacatedByArrays.size === 0) {
+      return
+    }
     this.cellsVacatedByArrays = new Map()
-    for (const [array, vacated] of cellsVacatedByArrays) {
-      const formulas = Array.from(this.adjacentArrayVertices(array)).filter((vertex): vertex is FormulaVertex => vertex instanceof FormulaVertex)
-      for (const address of vacated) {
-        const readers: Vertex[] = []
-        for (const rangeVertex of this.rangeMapping.rangesInSheet(address.sheet)) {
-          if (this.rangeReadDirectly(rangeVertex).addressInRange(address)) {
-            readers.push(rangeVertex)
+
+    const readersByAddress: Map<string, { address: SimpleCellAddress, readers: Vertex[] }> = new Map()
+    const addReader = (sheet: number, col: number, row: number, reader: Vertex) => {
+      const key = `${sheet},${col},${row}`
+      let entry = readersByAddress.get(key)
+      if (entry === undefined) {
+        entry = {address: simpleCellAddress(sheet, col, row), readers: []}
+        readersByAddress.set(key, entry)
+      }
+      entry.readers.push(reader)
+    }
+
+    // One pass over the ranges of each sheet, whatever the number of vacated cells: only the ranges that overlap a
+    // vacated block are inspected further, and only the cells in the overlap are visited.
+    const blocks = Array.from(cellsVacatedByArrays.values())
+    for (const sheet of new Set(blocks.map(block => block.sheet))) {
+      const blocksInSheet = blocks.filter(block => block.sheet === sheet)
+      for (const rangeVertex of this.rangeMapping.rangesInSheet(sheet)) {
+        let readRange: Maybe<AbsoluteCellRange> = undefined
+        for (const block of blocksInSheet) {
+          if (!rangeVertex.range.doesOverlap(block)) {
+            continue
+          }
+          readRange = readRange ?? this.rangeReadDirectly(rangeVertex)
+          const overlap = block.intersectionWith(readRange)
+          if (overlap === undefined) {
+            continue
+          }
+          for (let row = overlap.start.row; row <= overlap.end.row; ++row) {
+            for (let col = overlap.start.col; col <= overlap.end.col; ++col) {
+              addReader(sheet, col, row, rangeVertex)
+            }
           }
         }
-        for (const formula of formulas) {
-          const [, dependencies] = this.formulaDependencyQuery(formula) ?? []
-          if (dependencies?.some(dependency => !(dependency instanceof NamedExpressionDependency) && !(dependency instanceof AbsoluteCellRange) && equalSimpleCellAddress(dependency, address))) {
-            readers.push(formula)
-          }
-        }
-        if (readers.length === 0) {
+      }
+    }
+
+    // A formula that reads a vacated cell directly depended on the array that covered it.
+    for (const [array, block] of cellsVacatedByArrays) {
+      for (const formula of this.adjacentArrayVertices(array)) {
+        if (!(formula instanceof FormulaVertex)) {
           continue
         }
-        const {vertex, id} = this.fetchCellOrCreateEmpty(address)
-        for (const reader of readers) {
-          this.graph.addEdge(id ?? vertex, reader)
+        const [, dependencies] = this.formulaDependencyQuery(formula) ?? []
+        for (const dependency of dependencies ?? []) {
+          if (!(dependency instanceof NamedExpressionDependency) && !(dependency instanceof AbsoluteCellRange) && block.addressInRange(dependency)) {
+            addReader(dependency.sheet, dependency.col, dependency.row, formula)
+          }
         }
-        this.graph.markNodeAsDirty(vertex)
       }
+    }
+
+    for (const {address, readers} of readersByAddress.values()) {
+      const {vertex, id} = this.fetchCellOrCreateEmpty(address)
+      for (const reader of readers) {
+        this.graph.addEdge(id ?? vertex, reader)
+      }
+      this.graph.markNodeAsDirty(vertex)
     }
   }
 
@@ -1326,7 +1363,6 @@ export class DependencyGraph {
     }
     for (const [, array] of this.arrayMapping.arraysInRows(RowsSpan.fromRowStartAndEnd(sheet, rowStart - 1, rowStart - 1))) {
       const arrayRange = array.getRange()
-      const vacated: SimpleCellAddress[] = []
       for (let col = arrayRange.start.col; col <= arrayRange.end.col; ++col) {
         for (let row = rowStart; row <= arrayRange.end.row; ++row) {
           const destination = simpleCellAddress(sheet, col, row)
@@ -1335,11 +1371,12 @@ export class DependencyGraph {
           this.addressMapping.moveCell(source, destination)
           this.changes.addChange(EmptyValue, source, value)
         }
-        for (let row = Math.max(arrayRange.end.row + 1, rowStart + numberOfRows); row <= arrayRange.end.row + numberOfRows; ++row) {
-          vacated.push(simpleCellAddress(sheet, col, row))
-        }
       }
-      this.cellsVacatedByArrays.set(array, vacated)
+      const vacatedStartRow = Math.max(arrayRange.end.row + 1, rowStart + numberOfRows)
+      const vacatedEndRow = arrayRange.end.row + numberOfRows
+      if (vacatedStartRow <= vacatedEndRow) {
+        this.cellsVacatedByArrays.set(array, AbsoluteCellRange.fromCoordinates(sheet, arrayRange.start.col, vacatedStartRow, arrayRange.end.col, vacatedEndRow))
+      }
     }
   }
 
@@ -1366,7 +1403,6 @@ export class DependencyGraph {
     }
     for (const [, array] of this.arrayMapping.arraysInCols(ColumnsSpan.fromColumnStartAndEnd(sheet, columnStart - 1, columnStart - 1))) {
       const arrayRange = array.getRange()
-      const vacated: SimpleCellAddress[] = []
       for (let row = arrayRange.start.row; row <= arrayRange.end.row; ++row) {
         for (let col = columnStart; col <= arrayRange.end.col; ++col) {
           const destination = simpleCellAddress(sheet, col, row)
@@ -1375,11 +1411,12 @@ export class DependencyGraph {
           this.addressMapping.moveCell(source, destination)
           this.changes.addChange(EmptyValue, source, value)
         }
-        for (let col = Math.max(arrayRange.end.col + 1, columnStart + numberOfColumns); col <= arrayRange.end.col + numberOfColumns; ++col) {
-          vacated.push(simpleCellAddress(sheet, col, row))
-        }
       }
-      this.cellsVacatedByArrays.set(array, vacated)
+      const vacatedStartColumn = Math.max(arrayRange.end.col + 1, columnStart + numberOfColumns)
+      const vacatedEndColumn = arrayRange.end.col + numberOfColumns
+      if (vacatedStartColumn <= vacatedEndColumn) {
+        this.cellsVacatedByArrays.set(array, AbsoluteCellRange.fromCoordinates(sheet, vacatedStartColumn, arrayRange.start.row, vacatedEndColumn, arrayRange.end.row))
+      }
     }
   }
 
