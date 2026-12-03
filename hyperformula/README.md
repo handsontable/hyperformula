@@ -83,6 +83,8 @@ npm install hyperformula
 
 Once installed, you can use it to develop applications tailored to your specific business needs. Here, we've used it to craft a form that calculates mortgage payments using the `PMT` formula.
 
+HyperFormula needs a license key. Before you run the example, uncomment the `licenseKey` line and replace `your-license-key` with your license key. Without a valid key, functions return the `#LIC!` error, and license-gated methods, such as `addSheet()` and `copy()`, throw a `LicenseCapabilityMissingError`. For details, see [License key](https://handsontable.com/docs/hyperformula/guide/license-key.html).
+
 ```js
 import { HyperFormula } from 'hyperformula';
 
@@ -107,7 +109,7 @@ hf.setCellContents({ sheet: sheetId, row: 0, col: 0 }, [['Monthly Payment', '=PM
 console.log(`${hf.getCellValue({ sheet: sheetId, row: 0, col: 0 })}: ${hf.getCellValue({ sheet: sheetId, row: 0, col: 1 })}`);
 ```
 
-[Run this code in StackBlitz](https://stackblitz.com/github/handsontable/hyperformula-demos/tree/3.5.x/mortgage-calculator)
+See full example on [GitHub](https://github.com/handsontable/hyperformula-demos/tree/4.0.x/mortgage-calculator).
 
 HyperFormula ships an official Claude skill and machine-readable docs, so your AI coding agent can scaffold, configure, and debug HyperFormula correctly. To install the skill in Claude Code, or to point Cursor, GitHub Copilot, or another agent at the docs, see [Set up your coding agent](https://handsontable.com/docs/hyperformula/guide/setup-coding-agent.html). You can also connect any MCP-capable agent to the first-party [docs MCP server](https://handsontable.com/docs/javascript-data-grid/docs-mcp-server/) — semantic search over the full HyperFormula and Handsontable knowledge base: docs guides, API reference, code recipes, release notes, blog posts, and GitHub issues, always current with the latest release.
 
