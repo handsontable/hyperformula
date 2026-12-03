@@ -10,6 +10,11 @@ on:
       - reopened
       - synchronize # the head branch is updated from the base branch, new commits are pushed to the head branch, or the base branch is changed
 
+# A newer push cancels the run of the same pull request, so an older run that finishes last cannot replace the newer table.
+concurrency:
+  group: performance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   performance-test:
     strategy:
