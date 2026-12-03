@@ -96,14 +96,6 @@ export class SortPlugin extends FunctionPlugin implements FunctionPluginTypechec
           return firstError
         }
 
-        // An empty input range (e.g. a whole-column reference to an empty sheet)
-        // yields no rows/columns to sort. Return #N/A rather than letting the empty
-        // 2-D array reach SimpleRangeValue.onlyValues, which reads data[0].length and
-        // would throw.
-        if (data.length === 0 || data[0].length === 0) {
-          return new CellError(ErrorType.NA, ErrorMessage.EmptyRange)
-        }
-
         const index = Math.trunc(sortIndex)
         const sortDimension = byCol ? height : width
         if (index < 1) {
@@ -166,11 +158,6 @@ export class SortPlugin extends FunctionPlugin implements FunctionPluginTypechec
 
         if (sortKeys.some(({sortOrder}) => sortOrder !== 1 && sortOrder !== -1)) {
           return new CellError(ErrorType.VALUE, ErrorMessage.BadMode)
-        }
-
-        // Same guard as in SORT: an empty array has no rows to reorder and cannot be built into a range.
-        if (array.data.length === 0 || array.data[0].length === 0) {
-          return new CellError(ErrorType.NA, ErrorMessage.EmptyRange)
         }
 
         const axes = sortKeys.map(({byArray}) => SortPlugin.sortAxis(array, byArray))
