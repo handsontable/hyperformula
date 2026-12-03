@@ -25,7 +25,7 @@ export const TEST_KEY_MARKER = 'HYPERFORMULA INTERNAL TEST KEY';
 /**
  * The branch Workers Builds deploys to production. A build of it never gets the key.
  */
-const PRODUCTION_BRANCH = 'master';
+export const PRODUCTION_BRANCH = 'master';
 
 /**
  * One placeholder line, with its trailing comment: `// licenseKey: 'your-license-key', // get a key at ...`, with

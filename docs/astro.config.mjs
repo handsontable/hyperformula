@@ -10,6 +10,7 @@ import { DOCS_DATA } from './src/docs-data.mjs';
 import { docsMarkdownPlugin, legacyAnchorsPlugin, tableWrapperPlugin } from './src/markdown-plugins.mjs';
 import { mdCompanions } from './src/md-companions/index.mjs';
 import { previewLicenseKey } from './src/preview-license-key.mjs';
+import { engineAssets, engineScripts, resolveUsesCdn } from './src/engine-scripts.mjs';
 import { apiPageGroup } from './src/api-sidebar.mjs';
 
 // CommonJS, because the Worker and `script/prepare-cf-assets.js` read it too.
@@ -21,11 +22,8 @@ const normalizeBase = (base) => `/${base.replace(/^\/+|\/+$/g, '')}/`.replace(/^
 const base = normalizeBase(process.env.DOCS_BASE || buildConfig.base);
 const hostname = process.env.DOCS_HOSTNAME || buildConfig.hostname;
 
-/**
- * The CDN package the live examples load, at the version of the engine the docs are built from. That version comes
- * from `hyperformula/package.json`, which `npm run release -- code-freeze` bumps, so the pin moves with every release.
- */
-const ENGINE_CDN = `https://cdn.jsdelivr.net/npm/hyperformula@${DOCS_DATA.version}`;
+// Where the live examples load the engine from: `src/engine-scripts.mjs`.
+const engineFromCdn = await resolveUsesCdn(process.env, DOCS_DATA.version);
 
 /**
  * The image that link previews show for every docs page. Starlight emits `og:title`, `og:description`, and
@@ -115,12 +113,8 @@ export default defineConfig({
       },
       plugins: [starlightThemeRapide()],
       head: [
-        // The live examples use the published engine and these globals. The engine is pinned to the version the
-        // pages document: an unpinned URL serves whatever jsDelivr last cached as `latest`, for up to 12 hours on the
-        // CDN and 7 days in a browser, so after a release the pages would run on the previous engine.
-        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/hyperformula.full.min.js` } },
-        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/languages/enUS.js` } },
-        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/languages/frFR.js` } },
+        // The live examples use the engine and these globals.
+        ...engineScripts(engineFromCdn, base, DOCS_DATA.version),
         { tag: 'script', attrs: { src: 'https://cdn.jsdelivr.net/npm/moment/moment.min.js' } },
         // Builds the "Source code" tabs of the live examples and toggles them (a copy of the Handsontable docs' script).
         { tag: 'script', attrs: { src: `${base}example-tabs.js`, defer: true } },
@@ -305,6 +299,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
     }),
     mdCompanions({ base, hostname }),
     // Last, so it reads everything the build wrote.
+    engineAssets(engineFromCdn, base),
     previewLicenseKey(process.env),
   ],
 });

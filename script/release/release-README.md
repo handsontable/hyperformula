@@ -127,10 +127,10 @@ describe decisions made from stale refs. The script marks these fetches
 3. **Sets the version and the release date** — `version` in `hyperformula/package.json` and
    `HT_RELEASE_DATE` in `hyperformula/ht.config.js`. Each is skipped when it already matches,
    so a re-run does not rewrite files it already wrote. The `version` is also the
-   version the docs' live examples load from jsDelivr (`ENGINE_CDN` in
-   `docs/astro.config.mjs`), so this step moves that pin too. jsDelivr serves a
-   version only once it is on npm, so until `publish` step 7 the live examples
-   in a build of `release/<version>`, staging included, fail to load the engine.
+   version the production docs' live examples load from jsDelivr
+   (`docs/src/engine-scripts.mjs`), so this step moves that pin too. Every other
+   docs build, staging included, serves the engine it was built with, so the
+   examples run on the new engine during the freeze.
 4. **Reinstalls dependencies** and regenerates the lock file — skipped when
    the root `package-lock.json` already records the new version for the
    `hyperformula` workspace *and* `node_modules` exists.
