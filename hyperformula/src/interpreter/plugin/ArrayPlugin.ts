@@ -1236,18 +1236,21 @@ export class ArrayPlugin extends FunctionPlugin implements FunctionPluginTypeche
    * source taller when it spills, and a wider source would not fit the result.
    * The same rule applies whatever `ignore` is when the source is on the
    * formula's own sheet: a reservation longer than that sheet makes it grow,
-   * and every new prediction would then reserve more. A computed source, such
-   * as `A:A+0`, has no sheet to check and is measured by the configured sheet
-   * limits, so it follows the same rule.
+   * and every new prediction would then reserve more. A computed source
+   * predicted as unbounded, such as `A:A+0`, has no sheet to check and is
+   * measured by the configured sheet limits, so it follows the same rule. A
+   * computed source predicted with a finite size, such as `DROP(A:A, 1)` in
+   * the first row, keeps that size.
    *
    * A whole-column source of TOROW runs across the result instead. While
    * blank cells may be kept, the result is as long as the sheet is tall,
    * which no row holds (Excel returns a spill error too), so the width stays
    * unbounded in any column. The same applies whatever `ignore` is when the
-   * source is on the formula's own sheet or computed: a TOROW over a column
-   * and a TOCOL over a row of one sheet would otherwise make each other's
-   * source grow on every prediction. A whole-row source of TOCOL is not
-   * limited this way, because a column holds a whole row.
+   * source is on the formula's own sheet, where a TOROW over a column and a
+   * TOCOL over a row would otherwise make each other's source grow on every
+   * prediction, and when it is computed and predicted as unbounded, which is
+   * treated like a column that keeps blank cells. A whole-row source of TOCOL
+   * is not limited this way, because a column holds a whole row.
    *
    * @param {ProcedureAst} ast - The parsed TOROW or TOCOL call.
    * @param {InterpreterState} state - The formula state whose address anchors the spill.
