@@ -127,6 +127,16 @@ a circular reference.
 
 * `LOGEST` returns the same layout as `LINEST`, and the `LINEST` limitations above apply to it: `stats` must be a constant, and the result width is determined from the predictor dimensions before evaluation.
 
+### TOROW and TOCOL functions
+
+* When TOCOL flattens a whole-column reference, such as `A:A`, that is on the formula's own sheet or may keep blank cells (`ignore` 0 or 2, or an `ignore` read from a cell or computed by a formula), the result spills from the first row only. Below the first row, the formula returns `#SPILL!`, and two or more such columns return `#SPILL!` in any row. A whole column of another sheet with blank cells skipped, such as `=TOCOL(Sheet2!A:A, 1)`, spills in any row. Inside another function, such as `=TAKE(TOCOL(Sheet2!A:A), 5)`, the result is computed. TOROW behaves the same way with whole rows and the first column.
+
+* A whole-column reference flattened by TOROW returns `#SPILL!` when it may keep blank cells, and also with blank cells skipped when it is on the formula's own sheet. A whole column of another sheet with blank cells skipped, such as `=TOROW(Sheet2!A:A, 1)`, spills its kept values.
+
+* TOROW or TOCOL over a whole column or row returned by another function, such as `DROP(Sheet2!A:A, 1)`, can return `#SPILL!` where Excel spills, or spill where Excel returns `#SPILL!`, depending on that function and the cell the TOROW or TOCOL formula is in. For example, `=TOCOL(DROP(Sheet2!A:A, 1), 1)` entered in row 5 returns `#SPILL!` where Excel spills the kept values, and `=TOROW(DROP(Sheet2!A:A, 1))` entered in row 1 spills where Excel returns `#SPILL!`.
+
+* When formulas on two sheets flatten each other's whole columns below the first row and skip blank cells, for example `=TOCOL(Sheet2!A:A, 1)` in cell B5 of Sheet1 and `=TOCOL(Sheet1!A:A, 1)` in cell B5 of Sheet2, the space reserved for each result counts toward the size of the other sheet. Both sheets get taller than their data, and taller again each time one of these formulas is entered again. The results stay correct. TOROW behaves the same way with whole rows right of the first column, and so do `=TOROW(Sheet2!A:A, 1)` in Sheet1 and `=TOCOL(Sheet1!5:5)` in Sheet2.
+
 ### OFFSET function
 
 HyperFormula resolves the OFFSET function at parse time rather than during evaluation. The parser inspects the arguments and rewrites the expression into a plain cell reference or range. This keeps the dependency graph accurate but imposes several restrictions.
