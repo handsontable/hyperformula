@@ -650,6 +650,11 @@ export class DependencyGraph {
       && (vertex instanceof ParsingErrorVertex || cached.source === value)
       && this.stampedAddressStillHolds(cached, address, version)
     ) {
+      // Move the entry to the current version, so the next read compares it directly instead of
+      // replaying every pending transformation again. The stamped error keeps its own version,
+      // which Exporter replays from.
+      cached.address = address
+      cached.version = version
       return cached.stamped
     }
     const stamped = value.withOriginAddress(address, version).asPropagated()
@@ -751,7 +756,12 @@ export class DependencyGraph {
     }
   }
 
-  private rebaseOriginAddress(error: CellError): CellError {
+  /**
+   * Moves the origin address of an error read from a static-error cell to the current
+   * transformation version, so it can still be resolved once the stored transformations are
+   * discarded. Any other error is returned as is.
+   */
+  public rebaseOriginAddress(error: CellError): CellError {
     const {originAddress, originAddressVersion} = error
     if (originAddress === undefined || originAddressVersion === undefined || originAddress.sheet === NamedExpressions.SHEET_FOR_WORKBOOK_EXPRESSIONS) {
       return error
