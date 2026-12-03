@@ -22,6 +22,12 @@ const base = normalizeBase(process.env.DOCS_BASE || buildConfig.base);
 const hostname = process.env.DOCS_HOSTNAME || buildConfig.hostname;
 
 /**
+ * The CDN package the live examples load, at the version of the engine the docs are built from. That version comes
+ * from `hyperformula/package.json`, which `npm run release -- code-freeze` bumps, so the pin moves with every release.
+ */
+const ENGINE_CDN = `https://cdn.jsdelivr.net/npm/hyperformula@${DOCS_DATA.version}`;
+
+/**
  * The image that link previews show for every docs page. Starlight emits `og:title`, `og:description`, and
  * `twitter:card=summary_large_image` by itself, but no image. This is the handsontable.com default card, which carries
  * the HyperFormula mark. The URL is absolute because crawlers don't resolve a relative `og:image`, and `width` and
@@ -109,10 +115,12 @@ export default defineConfig({
       },
       plugins: [starlightThemeRapide()],
       head: [
-        // The live examples use the published engine and these globals.
-        { tag: 'script', attrs: { src: 'https://cdn.jsdelivr.net/npm/hyperformula/dist/hyperformula.full.min.js' } },
-        { tag: 'script', attrs: { src: 'https://cdn.jsdelivr.net/npm/hyperformula/dist/languages/enUS.js' } },
-        { tag: 'script', attrs: { src: 'https://cdn.jsdelivr.net/npm/hyperformula/dist/languages/frFR.js' } },
+        // The live examples use the published engine and these globals. The engine is pinned to the version the
+        // pages document: an unpinned URL serves whatever jsDelivr last cached as `latest`, for up to 12 hours on the
+        // CDN and 7 days in a browser, so after a release the pages would run on the previous engine.
+        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/hyperformula.full.min.js` } },
+        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/languages/enUS.js` } },
+        { tag: 'script', attrs: { src: `${ENGINE_CDN}/dist/languages/frFR.js` } },
         { tag: 'script', attrs: { src: 'https://cdn.jsdelivr.net/npm/moment/moment.min.js' } },
         // Builds the "Source code" tabs of the live examples and toggles them (a copy of the Handsontable docs' script).
         { tag: 'script', attrs: { src: `${base}example-tabs.js`, defer: true } },
