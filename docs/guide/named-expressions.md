@@ -108,6 +108,7 @@ A named expression that resolves to a range of cells behaves differently dependi
 - **As a function argument** — it works as expected. `=SUM(myRange)`, `=COUNT(myRange)`, and `=INDEX(myRange, 1, 1)` all operate on the full range.
 - **As an operand of an operator** — the range is reduced to a single cell before the operation. In `=myRange + 1`, only the cell of the range that shares the formula's row (for a vertical range) or column (for a horizontal range) is used. If the formula's row or column falls outside the range, or the range is two-dimensional, the result is a `#VALUE!` error.
 - **As a bare reference** — `=myRange` on its own returns a `#VALUE!` error; a range cannot be placed directly into a single cell.
+- **In `ROW`, `COLUMN`, `ROWS`, `COLUMNS`, `SHEET`, `SHEETS`, `FORMULATEXT` and `ISFORMULA`** — the name is read as the reference it holds, so `=ROWS(myRange)` gives the same result as `=ROWS(Sheet1!$A$1:$D$10)`, even in a cell inside `myRange`.
 
 In the default mode the range is reduced before the operator runs, so `=SUM(myRange + 1)` adds 1 to that single reduced value rather than to every element (for a formula in row 1 of a vertical range, the result is `SUM(A1 + 1)`).
 

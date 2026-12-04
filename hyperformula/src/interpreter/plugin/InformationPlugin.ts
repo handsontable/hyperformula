@@ -537,6 +537,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
     while (argAst.type === AstNodeType.PARENTHESIS) {
       argAst = argAst.expression
     }
+    argAst = this.namedReferenceArgument(argAst, state)?.ast ?? argAst
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.COLUMN_RANGE) {
       return argAst.end.col - argAst.start.col + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {
@@ -589,6 +590,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
     while (argAst.type === AstNodeType.PARENTHESIS) {
       argAst = argAst.expression
     }
+    argAst = this.namedReferenceArgument(argAst, state)?.ast ?? argAst
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.ROW_RANGE) {
       return argAst.end.row - argAst.start.row + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {

@@ -54,7 +54,7 @@ export class AbsPlugin extends FunctionPlugin implements FunctionPluginTypecheck
 
 Pass the raw args, the state, `this.metadata('ID')`, and a plain implementation function. `runFunction` handles argument evaluation, arity checking, coercion to the declared `argumentType`, range vectorization, and argument broadcasting. **Write the implementation as if it received already-coerced scalars** — re-checking types inside it is a sign the metadata is wrong.
 
-`runFunctionWithReferenceArgument` is the variant for functions that take a reference rather than a value (`ROW`, `COLUMN`, `SHEET`, `ISFORMULA`). It takes a no-argument, a reference, and a non-reference callback.
+`runFunctionWithReferenceArgument` is the variant for functions that take a reference rather than a value (`ROW`, `COLUMN`, `SHEET`, `ISFORMULA`). It takes a no-argument, a reference, and a non-reference callback. A named expression that is a reference reaches the reference callback as if the reference were written in the formula (`namedReferenceArgument`); any other named expression is evaluated and goes to the non-reference callback.
 
 ### Argument metadata
 
@@ -76,7 +76,7 @@ Pass the raw args, the state, `this.metadata('ID')`, and a plain implementation 
 | `expandRanges` | Range arguments should be inlined into scalar arguments |
 | `isVolatile` | It must recalculate every time (`RAND`, `NOW`) |
 | `isDependentOnSheetStructureChange` | It must recalculate when rows or columns are added or removed |
-| `doesNotNeedArgumentsToBeComputed` | Reference and range arguments create no dependency |
+| `doesNotNeedArgumentsToBeComputed` | Reference and range arguments create no dependency; a named expression creates one on its definition only (see `DEPENDENCY-GRAPH.md`) |
 | `vectorizationForbidden` | It returns an array, or is otherwise special |
 | `enableArrayArithmeticForArguments` | Array arithmetic mode should apply to its arguments and nested expressions |
 | `sizeOfResultArrayMethod` | **Required** for any function that can return an array |

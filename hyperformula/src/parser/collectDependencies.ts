@@ -11,6 +11,7 @@ import {
   CellRangeDependency,
   ColumnRangeDependency,
   NamedExpressionDependency,
+  NamedExpressionDefinitionDependency,
   RelativeDependency,
   RowRangeDependency
 } from './'
@@ -23,9 +24,7 @@ const collectDependenciesFn = (ast: Ast, functionRegistry: FunctionRegistry, dep
     case AstNodeType.ERROR:
       return
     case AstNodeType.NAMED_EXPRESSION: {
-      if (needArgument) {
-        dependenciesSet.push(new NamedExpressionDependency(ast.expressionName))
-      }
+      dependenciesSet.push(needArgument ? new NamedExpressionDependency(ast.expressionName) : new NamedExpressionDefinitionDependency(ast.expressionName))
       return
     }
     case AstNodeType.CELL_REFERENCE: {
