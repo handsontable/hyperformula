@@ -52,6 +52,10 @@ import { findBoundaries } from '../Sheet'
 export class DependencyGraph {
   public readonly graph: Graph<Vertex>
   private changes: ContentChanges = ContentChanges.empty()
+  /** Set while `recordingOverwrites` runs; receives every cell an array spill overwrites. */
+  private overwriteRecorder?: (address: SimpleCellAddress) => void
+  /** The block of cells each array left when rows or columns were added inside it; see `connectCellsVacatedByArrays`. */
+  private cellsVacatedByArrays: Map<ArrayFormulaVertex, AbsoluteCellRange> = new Map()
   public readonly sheetReferenceRegistrar: SheetReferenceRegistrar
 
   constructor(
@@ -63,7 +67,7 @@ export class DependencyGraph {
     public readonly lazilyTransformingAstService: LazilyTransformingAstService,
     public readonly functionRegistry: FunctionRegistry,
     public readonly namedExpressions: NamedExpressions,
-    private readonly config: Config,
+    public readonly config: Config,
   ) {
     this.graph = new Graph<Vertex>(this.dependencyQueryVertices)
     this.sheetReferenceRegistrar = new SheetReferenceRegistrar(sheetMapping, addressMapping)
@@ -114,10 +118,6 @@ export class DependencyGraph {
 
   public setValueToCell(address: SimpleCellAddress, value: RawAndParsedValue): ContentChanges {
     const vertex = this.shrinkPossibleArrayAndGetCell(address)
-
-    if (vertex instanceof ArrayFormulaVertex) {
-      this.arrayMapping.removeArray(vertex.getRange())
-    }
 
     if (vertex instanceof ValueCellVertex) {
       const oldValues = vertex.getValues()
@@ -425,14 +425,16 @@ export class DependencyGraph {
       this.addressMapping.addRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
     })
 
+    // Arrays reclaim the added rows they span before the ranges are fixed: the range fix-up creates
+    // empty cells in the added rows, and an array cell must be in place by then so that the range reads it.
+    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
+      this.fixArraysAfterAddingRow(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
+    })
+
     const affectedArrays = this.stats.measure(StatType.ADJUSTING_RANGES, () => {
       const result = this.rangeMapping.moveAllRangesInSheetAfterAddingRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
       this.fixRangesWhenAddingRows(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
       return this.getArrayVerticesRelatedToRanges(result.verticesWithChangedSize)
-    })
-
-    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
-      this.fixArraysAfterAddingRow(addedRows.sheet, addedRows.rowStart, addedRows.numberOfRows)
     })
 
     for (const vertex of this.addressMapping.verticesFromRowsSpan(addedRows)) {
@@ -449,14 +451,15 @@ export class DependencyGraph {
       this.addressMapping.addColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
     })
 
+    // Arrays reclaim the added columns they span before the ranges are fixed, for the same reason as in `addRows`.
+    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
+      return this.fixArraysAfterAddingColumn(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
+    })
+
     const affectedArrays = this.stats.measure(StatType.ADJUSTING_RANGES, () => {
       const result = this.rangeMapping.moveAllRangesInSheetAfterAddingColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
       this.fixRangesWhenAddingColumns(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
       return this.getArrayVerticesRelatedToRanges(result.verticesWithChangedSize)
-    })
-
-    this.stats.measure(StatType.ADJUSTING_ARRAY_MAPPING, () => {
-      return this.fixArraysAfterAddingColumn(addedColumns.sheet, addedColumns.columnStart, addedColumns.numberOfColumns)
     })
 
     for (const vertex of this.addressMapping.verticesFromColumnsSpan(addedColumns)) {
@@ -466,6 +469,82 @@ export class DependencyGraph {
     this.addStructuralNodesToChangeSet()
 
     return {affectedArrays, contentChanges: this.getAndClearContentChanges()}
+  }
+
+  /**
+   * Connects the cells that arrays left when rows or columns were added inside them to the ranges and formulas
+   * that read those cells.
+   *
+   * An array keeps its size when rows or columns are added inside it, so it takes back the added cells and leaves
+   * as many cells past its end. Those cells belonged to the array, so whatever reads them depends only on the array.
+   * Each one that is read gets an empty cell vertex here, connected to its readers, so that they see the cell is
+   * now empty and are updated when it gets content. Call it once the formulas are transformed for the addition.
+   */
+  public connectCellsVacatedByArrays(): void {
+    const cellsVacatedByArrays = this.cellsVacatedByArrays
+    if (cellsVacatedByArrays.size === 0) {
+      return
+    }
+    this.cellsVacatedByArrays = new Map()
+
+    const readersByAddress: Map<string, { address: SimpleCellAddress, readers: Vertex[] }> = new Map()
+    const addReader = (sheet: number, col: number, row: number, reader: Vertex) => {
+      const key = `${sheet},${col},${row}`
+      let entry = readersByAddress.get(key)
+      if (entry === undefined) {
+        entry = {address: simpleCellAddress(sheet, col, row), readers: []}
+        readersByAddress.set(key, entry)
+      }
+      entry.readers.push(reader)
+    }
+
+    // One pass over the ranges of each sheet, whatever the number of vacated cells: only the ranges that overlap a
+    // vacated block are inspected further, and only the cells in the overlap are visited.
+    const blocks = Array.from(cellsVacatedByArrays.values())
+    for (const sheet of new Set(blocks.map(block => block.sheet))) {
+      const blocksInSheet = blocks.filter(block => block.sheet === sheet)
+      for (const rangeVertex of this.rangeMapping.rangesInSheet(sheet)) {
+        let readRange: Maybe<AbsoluteCellRange> = undefined
+        for (const block of blocksInSheet) {
+          if (!rangeVertex.range.doesOverlap(block)) {
+            continue
+          }
+          readRange = readRange ?? this.rangeReadDirectly(rangeVertex)
+          const overlap = block.intersectionWith(readRange)
+          if (overlap === undefined) {
+            continue
+          }
+          for (let row = overlap.start.row; row <= overlap.end.row; ++row) {
+            for (let col = overlap.start.col; col <= overlap.end.col; ++col) {
+              addReader(sheet, col, row, rangeVertex)
+            }
+          }
+        }
+      }
+    }
+
+    // A formula that reads a vacated cell directly depended on the array that covered it.
+    for (const [array, block] of cellsVacatedByArrays) {
+      for (const formula of this.adjacentArrayVertices(array)) {
+        if (!(formula instanceof FormulaVertex)) {
+          continue
+        }
+        const [, dependencies] = this.formulaDependencyQuery(formula) ?? []
+        for (const dependency of dependencies ?? []) {
+          if (!(dependency instanceof NamedExpressionDependency) && !(dependency instanceof AbsoluteCellRange) && block.addressInRange(dependency)) {
+            addReader(dependency.sheet, dependency.col, dependency.row, formula)
+          }
+        }
+      }
+    }
+
+    for (const {address, readers} of readersByAddress.values()) {
+      const {vertex, id} = this.fetchCellOrCreateEmpty(address)
+      for (const reader of readers) {
+        this.graph.addEdge(id ?? vertex, reader)
+      }
+      this.graph.markNodeAsDirty(vertex)
+    }
   }
 
   public isThereSpaceForArray(arrayVertex: ArrayFormulaVertex): boolean {
@@ -480,6 +559,58 @@ export class DependencyGraph {
       }
     }
     return true
+  }
+
+  /**
+   * True when an array spill collision may be resolved by overwriting the occupants
+   * (see `isOverwritingDataAllowed`) AND doing so would not clobber another array.
+   * Array-vs-array collisions always keep `#SPILL!` (matches Excel and avoids corrupting
+   * the pre-existing array), even in overwrite mode.
+   *
+   * A spill range that cannot be placed at all (an infinite-height array anchored outside row 1,
+   * or a range that reaches past `maxRows` or `maxColumns`) can never be overwrite-resolved:
+   * overwrite mode bypasses occupancy collisions only, so those keep `#SPILL!` and clear nothing.
+   */
+  public canOverwriteArrayResult(arrayVertex: ArrayFormulaVertex): boolean {
+    const range = arrayVertex.getRangeOrUndef()
+    return range !== undefined
+      && !range.exceedsSheetSizeLimits(this.config.maxColumns, this.config.maxRows)
+      && this.isOverwritingDataAllowed()
+      && !this.overwriteWouldHitArray(arrayVertex, range)
+  }
+
+  /**
+   * True when `arrayFunctionResultOverwritesData` is on and the running operation records what an
+   * overwrite clears (see `recordingOverwrites`). Every other operation, including undo and row or
+   * column moves, keeps `#SPILL!` as if the option were off.
+   */
+  public isOverwritingDataAllowed(): boolean {
+    return this.config.arrayFunctionResultOverwritesData && this.overwriteRecorder !== undefined
+  }
+
+  /**
+   * Runs `operation` with overwriting allowed (when `arrayFunctionResultOverwritesData` is on), and
+   * calls `recorder` with the address of each occupied cell an array spill is about to clear, while
+   * the cell still holds its content. The caller saves that content so that undo can restore it.
+   */
+  public recordingOverwrites<T>(recorder: (address: SimpleCellAddress) => void, operation: () => T): T {
+    const previousRecorder = this.overwriteRecorder
+    this.overwriteRecorder = recorder
+    try {
+      return operation()
+    } finally {
+      this.overwriteRecorder = previousRecorder
+    }
+  }
+
+  private overwriteWouldHitArray(arrayVertex: ArrayFormulaVertex, range: AbsoluteCellRange): boolean {
+    for (const address of range.addresses(this)) {
+      const vertexUnderAddress = this.addressMapping.getCell(address)
+      if (vertexUnderAddress instanceof ArrayFormulaVertex && vertexUnderAddress !== arrayVertex) {
+        return true
+      }
+    }
+    return false
   }
 
   public moveCells(sourceRange: AbsoluteCellRange, toRight: number, toBottom: number, toSheet: number) {
@@ -996,13 +1127,24 @@ export class DependencyGraph {
   }
 
   private* rangeDirectDependenciesToArray(vertex: RangeVertex, array: ArrayFormulaVertex): IterableIterator<[SimpleCellAddress, CellVertex]> {
-    const {restRange: range} = this.rangeMapping.findSmallerRange(vertex.range)
+    // A range reads only its last row directly when it is built on the range one row shorter. A range
+    // created before that shorter range reads all its cells directly, so all of them must be reconnected.
+    const range = this.rangeReadDirectly(vertex)
     for (const address of range.addresses(this)) {
       if (array.getRange().addressInRange(address)) {
         const cell = this.fetchCellOrCreateEmpty(address).vertex
         yield [address, cell]
       }
     }
+  }
+
+  /**
+   * The part of a range whose cells the range vertex reads directly: its last row when it is built on the range one
+   * row shorter, all of it otherwise.
+   */
+  private rangeReadDirectly(vertex: RangeVertex): AbsoluteCellRange {
+    const {smallerRangeVertex, restRange} = this.rangeMapping.findSmallerRange(vertex.range)
+    return smallerRangeVertex !== undefined && this.graph.existsEdge(smallerRangeVertex, vertex) ? restRange : vertex.range
   }
 
   private* adjacentArrayVertices(vertex: ArrayFormulaVertex): IterableIterator<FormulaVertex | RangeVertex> {
@@ -1131,14 +1273,37 @@ export class DependencyGraph {
     }
 
     if (vertex instanceof ArrayFormulaVertex) {
-      if (!this.isThereSpaceForArray(vertex)) {
+      const spaceForArray = this.isThereSpaceForArray(vertex)
+      if (!spaceForArray && !this.canOverwriteArrayResult(vertex)) {
         return
       }
+      // We reach the loop either because the array spills into free space, or because there is no
+      // free space but `arrayFunctionResultOverwritesData` lets it overwrite the occupants. Only
+      // the latter actually claims occupied cells, so only then do we record the overwrite.
+      const isOverwritingOccupants = !spaceForArray
       for (const cellAddress of range.addresses(this)) {
         if (vertex.isLeftCorner(cellAddress)) {
           continue
         }
         const old = this.getCell(cellAddress)
+        // Record each overwritten occupant's previous value as a content change (new value
+        // `EmptyValue`, carrying the old value) BEFORE dropping the vertex, so every caller —
+        // `setCellContents`, array replace/expand, restore-from-cache — uniformly drops the stale
+        // value from the column index via `ColumnSearch.applyChanges`. Gated on overwrite mode so
+        // the free-spill path (empty occupants, and array re-placement during row/column ops) is
+        // untouched.
+        if (isOverwritingOccupants && old !== undefined && !(old instanceof EmptyCellVertex)) {
+          // Let the running operation save the occupant for undo while the cell still holds it.
+          this.overwriteRecorder?.(cellAddress)
+          // Read the occupant's previous value WITHOUT going through `getCellValue`/`addressMapping`:
+          // a `ScalarFormulaVertex` that hasn't been computed yet (e.g. a sibling cell set earlier in
+          // the same `batch()`/`suspendEvaluation()` block) throws from `getCellValue()`. `valueOrUndef`
+          // is the non-throwing accessor every `FormulaVertex` exposes for exactly this case; an
+          // uncomputed occupant is treated as `EmptyValue`, matching what it would evaluate to before
+          // its formula runs.
+          const previousValue = old instanceof FormulaVertex ? (old.valueOrUndef() ?? EmptyValue) : old.getCellValue()
+          this.changes.addChange(EmptyValue, cellAddress, previousValue)
+        }
         this.exchangeOrAddGraphNode(old, vertex)
       }
     }
@@ -1161,6 +1326,11 @@ export class DependencyGraph {
     }
     this.setArray(range, vertex)
 
+    // No `canOverwriteArrayResult` bypass here: this is the build path (`GraphBuilder` via
+    // `addArrayVertex`), which is deliberately outside the `arrayFunctionResultOverwritesData`
+    // feature — an occupant declared in the same build wins, and the array keeps `#SPILL!`.
+    // Claiming occupied cells here would silently overwrite them with no undo snapshot and
+    // no column-index change records.
     if (!this.isThereSpaceForArray(vertex)) {
       return
     }
@@ -1202,6 +1372,11 @@ export class DependencyGraph {
           this.changes.addChange(EmptyValue, source, value)
         }
       }
+      const vacatedStartRow = Math.max(arrayRange.end.row + 1, rowStart + numberOfRows)
+      const vacatedEndRow = arrayRange.end.row + numberOfRows
+      if (vacatedStartRow <= vacatedEndRow) {
+        this.cellsVacatedByArrays.set(array, AbsoluteCellRange.fromCoordinates(sheet, arrayRange.start.col, vacatedStartRow, arrayRange.end.col, vacatedEndRow))
+      }
     }
   }
 
@@ -1237,6 +1412,11 @@ export class DependencyGraph {
           this.changes.addChange(EmptyValue, source, value)
         }
       }
+      const vacatedStartColumn = Math.max(arrayRange.end.col + 1, columnStart + numberOfColumns)
+      const vacatedEndColumn = arrayRange.end.col + numberOfColumns
+      if (vacatedStartColumn <= vacatedEndColumn) {
+        this.cellsVacatedByArrays.set(array, AbsoluteCellRange.fromCoordinates(sheet, vacatedStartColumn, arrayRange.start.row, vacatedEndColumn, arrayRange.end.row))
+      }
     }
   }
 
@@ -1262,7 +1442,13 @@ export class DependencyGraph {
       return vertex
     }
     this.setNoSpaceIfArray(vertex)
-    return this.getCell(address)
+    const cell = this.getCell(address)
+    if (cell === vertex) {
+      // The address is the anchor, so the caller replaces the array itself: forget it, or a range
+      // over the anchor would later be wired to the removed vertex.
+      this.arrayMapping.removeArray(vertex.getRange())
+    }
+    return cell
   }
 
   private setNoSpaceIfArray(vertex: Maybe<Vertex>) {

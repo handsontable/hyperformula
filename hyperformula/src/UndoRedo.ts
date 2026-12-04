@@ -95,6 +95,8 @@ export class MoveCellsUndoEntry extends BaseUndoEntry {
 export class AddRowsUndoEntry extends BaseUndoEntry {
   constructor(
     public readonly command: AddRowsCommand,
+    /** Per added span, the cells that arrays grown by the span overwrote, in the coordinates from before the span. */
+    public readonly overwrittenCells: [SimpleCellAddress, ClipboardCell][][] = [],
   ) {
     super()
   }
@@ -223,6 +225,8 @@ export class MoveColumnsUndoEntry extends BaseUndoEntry {
 export class AddColumnsUndoEntry extends BaseUndoEntry {
   constructor(
     public readonly command: AddColumnsCommand,
+    /** Per added span, the cells that arrays grown by the span overwrote, in the coordinates from before the span. */
+    public readonly overwrittenCells: [SimpleCellAddress, ClipboardCell][][] = [],
   ) {
     super()
   }
@@ -350,6 +354,8 @@ export class SetCellContentsUndoEntry extends BaseUndoEntry {
       address: SimpleCellAddress,
       newContent: RawCellContent,
       oldContent: [SimpleCellAddress, ClipboardCell],
+      /** The cells that an array spill overwrote during this write, in the order they were overwritten. */
+      overwrittenCells?: [SimpleCellAddress, ClipboardCell][],
     }[],
   ) {
     super()
@@ -370,6 +376,8 @@ export class PasteUndoEntry extends BaseUndoEntry {
     public readonly oldContent: [SimpleCellAddress, ClipboardCell][],
     public readonly newContent: ClipboardCell[][],
     public readonly addedGlobalNamedExpressions: string[],
+    /** The cells that array spills overwrote during the paste, in the order they were overwritten. */
+    public readonly overwrittenCells: [SimpleCellAddress, ClipboardCell][] = [],
   ) {
     super()
   }
@@ -621,6 +629,9 @@ export class UndoRedo {
     for (let i = addedRowsSpans.length - 1; i >= 0; --i) {
       const addedRows = addedRowsSpans[i]
       this.operations.removeRows(new RemoveRowsCommand(operation.command.sheet, [[addedRows.rowStart, addedRows.numberOfRows]]))
+      // Removing the span shrank the arrays it grew, so the cells they overwrote are free again, at the
+      // coordinates they were saved in.
+      this.restoreOverwrittenCells(operation.overwrittenCells[i])
     }
   }
 
@@ -629,22 +640,45 @@ export class UndoRedo {
     for (let i = addedColumnsSpans.length - 1; i >= 0; --i) {
       const addedColumns = addedColumnsSpans[i]
       this.operations.removeColumns(new RemoveColumnsCommand(operation.command.sheet, [[addedColumns.columnStart, addedColumns.numberOfColumns]]))
+      // Removing the span shrank the arrays it grew, so the cells they overwrote are free again, at the
+      // coordinates they were saved in.
+      this.restoreOverwrittenCells(operation.overwrittenCells[i])
+    }
+  }
+
+  /**
+   * Restores cells that array spills overwrote, last overwritten first, so that a cell overwritten
+   * more than once ends up with the content it had before the first overwrite.
+   */
+  private restoreOverwrittenCells(overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []) {
+    for (let i = overwrittenCells.length - 1; i >= 0; --i) {
+      const [address, clipboardCell] = overwrittenCells[i]
+      this.operations.restoreCell(address, clipboardCell)
     }
   }
 
   public undoSetCellContents(operation: SetCellContentsUndoEntry) {
-    for (const cellContentData of operation.cellContents) {
+    // Undo the writes in reverse order. A later write can land on a cell that an earlier write in
+    // the same call made part of an array; its old content then points at that array's anchor, and
+    // only once that write is undone may the earlier write restore the anchor's own old content.
+    for (let i = operation.cellContents.length - 1; i >= 0; --i) {
+      const cellContentData = operation.cellContents[i]
       const address = cellContentData.address
       const [oldContentAddress, oldContent] = cellContentData.oldContent
       if (!equalSimpleCellAddress(address, oldContentAddress)) {
         this.operations.setCellEmpty(address)
       }
       this.operations.restoreCell(oldContentAddress, oldContent)
+      // Restoring the old content removed the array this write entered, so the cells its spill
+      // overwrote are free again.
+      this.restoreOverwrittenCells(cellContentData.overwrittenCells)
     }
   }
 
   public undoPaste(operation: PasteUndoEntry) {
     this.restoreOperationOldContent(operation.oldContent)
+    // Restoring the target range removed the pasted arrays, so the cells their spills overwrote are free again.
+    this.restoreOverwrittenCells(operation.overwrittenCells)
     for (const namedExpression of operation.addedGlobalNamedExpressions) {
       this.operations.removeNamedExpression(namedExpression)
     }
@@ -784,30 +818,39 @@ export class UndoRedo {
     this.operations.removeColumns(operation.command)
   }
 
+  /*
+   * The redo methods for pasting, entering content and adding rows or columns run inside `recordOverwrites`, so that
+   * arrays overwrite the same cells as the first time. The entry already holds those cells from the first time.
+   */
+
   public redoPaste(operation: PasteUndoEntry) {
     const {targetLeftCorner, newContent} = operation
     const height = newContent.length
     const width = newContent[0].length
-    for (let y = 0; y < height; ++y) {
-      for (let x = 0; x < width; ++x) {
-        const address = simpleCellAddress(targetLeftCorner.sheet, targetLeftCorner.col + x, targetLeftCorner.row + y)
-        this.operations.restoreCell(address, newContent[y][x])
+    this.operations.recordOverwrites(() => {
+      for (let y = 0; y < height; ++y) {
+        for (let x = 0; x < width; ++x) {
+          const address = simpleCellAddress(targetLeftCorner.sheet, targetLeftCorner.col + x, targetLeftCorner.row + y)
+          this.operations.restoreCell(address, newContent[y][x])
+        }
       }
-    }
+    })
   }
 
   public redoSetCellContents(operation: SetCellContentsUndoEntry) {
-    for (const cellContentData of operation.cellContents) {
-      this.operations.setCellContent(cellContentData.address, cellContentData.newContent)
-    }
+    this.operations.recordOverwrites(() => {
+      for (const cellContentData of operation.cellContents) {
+        this.operations.setCellContent(cellContentData.address, cellContentData.newContent)
+      }
+    })
   }
 
   public redoAddRows(operation: AddRowsUndoEntry) {
-    this.operations.addRows(operation.command)
+    this.operations.recordOverwrites(() => this.operations.addRows(operation.command))
   }
 
   public redoAddColumns(operation: AddColumnsUndoEntry) {
-    this.operations.addColumns(operation.command)
+    this.operations.recordOverwrites(() => this.operations.addColumns(operation.command))
   }
 
   public redoRemoveSheet(operation: RemoveSheetUndoEntry) {
@@ -911,6 +954,11 @@ export class UndoRedo {
     ])
   }
 
+  /**
+   * Undoes one entry. Undo runs outside `Operations.recordOverwrites`, so an array it brings back
+   * never overwrites data: undo returns to a state where an array either owned its whole spill range
+   * or returned `#SPILL!`.
+   */
   private undoEntry(operation: UndoEntry) {
     operation.doUndo(this)
   }

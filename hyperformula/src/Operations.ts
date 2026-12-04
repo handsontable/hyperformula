@@ -154,6 +154,12 @@ export interface MoveCellsResult {
   addedGlobalNamedExpressions: string[],
 }
 
+export interface RecordOverwritesResult<T> {
+  result: T,
+  /** The cells that array spills overwrote, with their content from before, in the order they were overwritten. */
+  overwrittenCells: [SimpleCellAddress, ClipboardCell][],
+}
+
 export class Operations {
   private changes: ContentChanges = ContentChanges.empty()
   private readonly maxRows: number
@@ -194,16 +200,24 @@ export class Operations {
     return rowsRemovals
   }
 
-  public addRows(cmd: AddRowsCommand) {
-    for (const addedRows of cmd.rowsSpans()) {
-      this.doAddRows(addedRows)
-    }
+  /**
+   * Adds the rows of every span of the command.
+   *
+   * Returns, per span, the cells that arrays grown by that span overwrote, in the coordinates from before that span.
+   * Arrays overwrite cells only when called inside `recordOverwrites`.
+   */
+  public addRows(cmd: AddRowsCommand): [SimpleCellAddress, ClipboardCell][][] {
+    return cmd.rowsSpans().map(addedRows => this.doAddRows(addedRows))
   }
 
-  public addColumns(cmd: AddColumnsCommand) {
-    for (const addedColumns of cmd.columnsSpans()) {
-      this.doAddColumns(addedColumns)
-    }
+  /**
+   * Adds the columns of every span of the command.
+   *
+   * Returns, per span, the cells that arrays grown by that span overwrote, in the coordinates from before that span.
+   * Arrays overwrite cells only when called inside `recordOverwrites`.
+   */
+  public addColumns(cmd: AddColumnsCommand): [SimpleCellAddress, ClipboardCell][][] {
+    return cmd.columnsSpans().map(addedColumns => this.doAddColumns(addedColumns))
   }
 
   public removeColumns(cmd: RemoveColumnsCommand): ColumnsRemoval[] {
@@ -300,6 +314,22 @@ export class Operations {
       version,
       mergedPlaceholderSheetId: mergedWithPlaceholderSheet,
     }
+  }
+
+  /**
+   * Runs `operation` with `arrayFunctionResultOverwritesData` in effect and returns, with its result, every cell
+   * that an array spill overwrote, with the content the cell held just before.
+   *
+   * Outside of this method an array never overwrites data, whatever the option says, so only the operations that
+   * save these cells for undo (entering content, pasting, adding rows or columns, and their redo) call it.
+   */
+  public recordOverwrites<T>(operation: () => T): RecordOverwritesResult<T> {
+    const overwrittenCells: [SimpleCellAddress, ClipboardCell][] = []
+    const result = this.dependencyGraph.recordingOverwrites(
+      address => overwrittenCells.push([address, this.getClipboardCell(address)]),
+      operation,
+    )
+    return {result, overwrittenCells}
   }
 
   public moveRows(sheet: number, startRow: number, numberOfRows: number, targetRow: number): number {
@@ -513,7 +543,12 @@ export class Operations {
         break
       }
       case ClipboardCellType.FORMULA: {
-        this.setFormulaToCellFromAst(clipboardCell.ast, address)
+        // Apply the resulting content changes to the column index so that when an array
+        // formula shrinks on restore (e.g. undoing an overwrite-expand), the vacated spill
+        // values are dropped from the index. The removeRows / version-restore
+        // callers deliberately ignore the return value and keep their own index bookkeeping.
+        const changes = this.setFormulaToCellFromAst(clipboardCell.ast, address)
+        this.columnSearch.applyChanges(changes.getChanges())
         break
       }
       case ClipboardCellType.EMPTY: {
@@ -670,6 +705,11 @@ export class Operations {
 
     const arrayChanges = this.dependencyGraph.setFormulaToCell(address, ast, absolutizeDependencies(dependencies, address), size, hasVolatileFunction, hasStructuralChangeFunction)
 
+    // In overwrite mode the spill clears occupied cells; their stale values are dropped from the
+    // column index here uniformly, because `exchangeOrAddFormulaVertex` records a content change
+    // (new value EmptyValue, carrying the old value) for every occupant it claims and
+    // `applyChanges` removes any change whose `oldValue` is set. Applies to the free-spill and
+    // non-overwrite paths too, where no occupants are claimed and this is a no-op.
     this.columnSearch.applyChanges(arrayChanges.getChanges())
     this.changes.addAll(arrayChanges)
   }
@@ -707,7 +747,7 @@ export class Operations {
   }
 
   /** Restores a retained formula without depending on its parsing cache entry. */
-  public setFormulaToCellFromAst(formula: Ast, address: SimpleCellAddress) {
+  public setFormulaToCellFromAst(formula: Ast, address: SimpleCellAddress): ContentChanges {
     const {
       ast,
       hasVolatileFunction,
@@ -719,7 +759,7 @@ export class Operations {
     this.parser.rememberNewAst(cleanedAst)
     const cleanedDependencies = filterDependenciesOutOfScope(absoluteDependencies)
     const size = this.arraySizePredictor.checkArraySize(ast, address)
-    this.dependencyGraph.setFormulaToCell(address, cleanedAst, cleanedDependencies, size, hasVolatileFunction, hasStructuralChangeFunction)
+    return this.dependencyGraph.setFormulaToCell(address, cleanedAst, cleanedDependencies, size, hasVolatileFunction, hasStructuralChangeFunction)
   }
 
   /**
@@ -820,9 +860,9 @@ export class Operations {
    * Does nothing if rows are outside of effective sheet size.
    * @param {RowsSpan} addedRows - rows to add
    */
-  private doAddRows(addedRows: RowsSpan) {
+  private doAddRows(addedRows: RowsSpan): [SimpleCellAddress, ClipboardCell][] {
     if (this.rowEffectivelyNotInSheet(addedRows.rowStart, addedRows.sheet)) {
-      return
+      return []
     }
 
     const { affectedArrays } = this.dependencyGraph.addRows(addedRows)
@@ -832,19 +872,71 @@ export class Operations {
       transformation.performEagerTransformations(this.dependencyGraph, this.parser)
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
+    this.dependencyGraph.connectCellsVacatedByArrays()
 
-    this.rewriteAffectedArrays(affectedArrays)
+    const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
+    return this.overwrittenCellsBeforeSpan(overwrittenCells, addedRows)
   }
 
-  private rewriteAffectedArrays(affectedArrays: Set<ArrayFormulaVertex>) {
+  /**
+   * Re-places the arrays that an added span of rows or columns resized, and returns the cells, in the
+   * coordinates after the span, that the grown arrays overwrote. The list is empty unless an enclosing
+   * `recordOverwrites` lets arrays overwrite data; it is collected per span so that undo can restore the
+   * cells right after it removes that span again.
+   */
+  private rewriteGrownArrays(affectedArrays: Set<ArrayFormulaVertex>): [SimpleCellAddress, ClipboardCell][] {
+    if (!this.dependencyGraph.isOverwritingDataAllowed()) {
+      this.rewriteAffectedArrays(affectedArrays)
+      return []
+    }
+    return this.recordOverwrites(() => this.rewriteAffectedArrays(affectedArrays)).overwrittenCells
+  }
+
+  /**
+   * Re-places the arrays whose source ranges a structural operation resized.
+   */
+  private rewriteAffectedArrays(affectedArrays: Set<ArrayFormulaVertex>): void {
     for (const arrayVertex of affectedArrays.values()) {
       if (arrayVertex.array.size.isRef) {
         continue
       }
+      // Capture the array's footprint BEFORE re-placing it, to tell apart two kinds of
+      // ContentChanges that setFormulaToCellFromAst returns below:
+      // - genuinely NEW occupants a grown array just claimed (overwrite mode, outside this range)
+      // - the routine shrink-then-recreate artifact of re-placing an array in the same spot
+      //   (cleanAddressMappingUnderArray clears the array's OWN previous cells every time an array
+      //   vertex is re-set, overwrite flag or not) -- these are already reconciled by the normal
+      //   recompute cycle right after this method returns, so re-applying them to the column index
+      //   here double-touches entries the row/column-shift machinery already moved and corrupts it.
+      const oldRange = arrayVertex.getRangeOrUndef()
       const ast = arrayVertex.getFormula(this.lazilyTransformingAstService)
       const address = arrayVertex.getAddress(this.lazilyTransformingAstService)
-      this.setFormulaToCellFromAst(ast, address)
+      const changes = this.setFormulaToCellFromAst(ast, address)
+      const overwriteChanges = changes.getChanges()
+        .filter(change => oldRange === undefined || !oldRange.addressInRange(change.address))
+      this.columnSearch.applyChanges(overwriteChanges)
     }
+  }
+
+  /**
+   * Expresses cells snapshotted right after a span of rows or columns was added in the coordinates
+   * from before that span, so that undo can restore them once it has removed the span again.
+   *
+   * Each cell moves back the way the removal of the span moves it. A formula also has its references
+   * rewritten the way that removal rewrites every other formula, for example `=F1` back to `=E1`
+   * after a column was inserted before column E. No snapshotted cell lies inside the added span:
+   * the cells of the span are new and empty, so no array overwrites them.
+   */
+  private overwrittenCellsBeforeSpan(overwrittenCells: [SimpleCellAddress, ClipboardCell][], addedSpan: RowsSpan | ColumnsSpan): [SimpleCellAddress, ClipboardCell][] {
+    const removal = addedSpan instanceof RowsSpan ? new RemoveRowsTransformer(addedSpan) : new RemoveColumnsTransformer(addedSpan)
+    return overwrittenCells.map(([address, clipboardCell]) => {
+      if (clipboardCell.type !== ClipboardCellType.FORMULA) {
+        return [addressBeforeSpan(address, addedSpan), clipboardCell]
+      }
+      const [ast, addressBefore] = removal.transformSingleAst(clipboardCell.ast, address)
+      const cachedAst = this.parser.rememberNewAst(ast)
+      return [addressBefore, {type: ClipboardCellType.FORMULA, ast: cachedAst}]
+    })
   }
 
   /**
@@ -852,9 +944,9 @@ export class Operations {
    * Does nothing if columns are outside of effective sheet size
    * @param {ColumnsSpan} addedColumns - object containing information about columns to add
    */
-  private doAddColumns(addedColumns: ColumnsSpan): void {
+  private doAddColumns(addedColumns: ColumnsSpan): [SimpleCellAddress, ClipboardCell][] {
     if (this.columnEffectivelyNotInSheet(addedColumns.columnStart, addedColumns.sheet)) {
-      return
+      return []
     }
 
     const { affectedArrays, contentChanges } = this.dependencyGraph.addColumns(addedColumns)
@@ -866,8 +958,10 @@ export class Operations {
       transformation.performEagerTransformations(this.dependencyGraph, this.parser)
       this.lazilyTransformingAstService.addTransformation(transformation)
     })
+    this.dependencyGraph.connectCellsVacatedByArrays()
 
-    this.rewriteAffectedArrays(affectedArrays)
+    const overwrittenCells = this.rewriteGrownArrays(affectedArrays)
+    return this.overwrittenCellsBeforeSpan(overwrittenCells, addedColumns)
   }
 
   /**
@@ -1107,4 +1201,17 @@ function isPositiveInteger(n: number): boolean {
 function isRowOrColumnRange(leftCorner: SimpleCellAddress, width: number, height: number): boolean {
   return (leftCorner.row === 0 && isPositiveInteger(width) && height === Number.POSITIVE_INFINITY)
     || (leftCorner.col === 0 && isPositiveInteger(height) && width === Number.POSITIVE_INFINITY)
+}
+
+/**
+ * Where a cell that sits outside an added span of rows or columns was before that span was added.
+ */
+function addressBeforeSpan(address: SimpleCellAddress, addedSpan: RowsSpan | ColumnsSpan): SimpleCellAddress {
+  if (address.sheet !== addedSpan.sheet) {
+    return address
+  }
+  if (addedSpan instanceof RowsSpan) {
+    return address.row >= addedSpan.rowStart ? {...address, row: address.row - addedSpan.numberOfRows} : address
+  }
+  return address.col >= addedSpan.columnStart ? {...address, col: address.col - addedSpan.numberOfColumns} : address
 }

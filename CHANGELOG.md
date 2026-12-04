@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added `TEXTBEFORE` and `TEXTAFTER`, which return the text before or after a delimiter, and `TEXTSPLIT`, which splits text into rows and columns. `TEXTSPLIT` spills only when every argument but `pad_with` is a constant, because result dimensions are determined before evaluation. [#1792](https://github.com/handsontable/hyperformula/pull/1792)
 - Added the `SORTBY`, `XMATCH` and `LOOKUP` functions. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
 - Added the `TOROW` and `TOCOL` dynamic-array functions. [#1828](https://github.com/handsontable/hyperformula/pull/1828)
+- Added the `arrayFunctionResultOverwritesData` configuration option (default `false`), which lets an array function's result overwrite the occupied cells it spills onto instead of returning a `#SPILL!` error. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 
 ### Fixed
 
@@ -26,6 +27,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed approximate `MATCH`, `VLOOKUP` and `HLOOKUP`, and `XLOOKUP` with `search_mode` 2 or -2, misordering text that differs in letter case or accents, e.g. `=MATCH("é", A1:A3, 1)` over a, é, f now returns `2` instead of `1`. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
 - Fixed array formulas loaded with `buildFromArray` or `buildFromSheets` never recalculating for a volatile function (`RAND`, `RANDBETWEEN`, `NOW`, `TODAY`), or for `ROW` and `COLUMN` after rows or columns are added or removed. [#1933](https://github.com/handsontable/hyperformula/pull/1933)
 - Fixed percentage scaling in `TEXT`: `TEXT(0.0123,"0.00%")` now returns `1.23%` instead of `0.01%`. Quoted or escaped percent signs remain literal. Remove manual multiplication by 100 used to work around the previous behavior. [#1776](https://github.com/handsontable/hyperformula/pull/1776)
+- Fixed `MATCH` returning a stale position with `useColumnIndex: true` after `undo()` restored an array formula whose spill range is smaller than that of the formula it replaced. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
+- Fixed `undo()` leaving an array formula in the sheet after a single `setCellContents()` call that entered the formula and also wrote into its spill range. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
+- Fixed a range formula, such as `=SUM(A1:A3)`, returning a stale value or an error after an array formula that spilled into its cells was replaced, cleared, or undone. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
+- Fixed `addRows()` and `addColumns()` throwing an error when rows or columns were added across a spilled array that a range reads, and formulas that read the cells the array leaves past its end not updating. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 
 ## [4.0.0] - 2026-12-02
 
