@@ -76,3 +76,10 @@ export class NamedExpressionDependency {
     return this
   }
 }
+
+/**
+ * A named expression in an argument of a function with `doesNotNeedArgumentsToBeComputed`, such as `ROW(name)`:
+ * the formula depends on the vertex of the name's definition, not of its value (`InternalNamedExpression.definitionAddress`).
+ */
+export class NamedExpressionDefinitionDependency extends NamedExpressionDependency {
+}

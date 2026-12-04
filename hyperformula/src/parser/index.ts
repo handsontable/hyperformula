@@ -69,4 +69,5 @@ export {
   ColumnRangeDependency,
   RowRangeDependency,
   NamedExpressionDependency,
+  NamedExpressionDefinitionDependency,
 } from './RelativeDependency'

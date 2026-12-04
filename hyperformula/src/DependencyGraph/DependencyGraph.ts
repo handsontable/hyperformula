@@ -23,8 +23,8 @@ import {
 import {SimpleRangeValue} from '../SimpleRangeValue'
 import {LazilyTransformingAstService} from '../LazilyTransformingAstService'
 import {Maybe} from '../Maybe'
-import {NamedExpressions} from '../NamedExpressions'
-import {Ast, collectDependencies, NamedExpressionDependency} from '../parser'
+import {InternalNamedExpression, isReferenceExpression, NamedExpressions} from '../NamedExpressions'
+import {Ast, collectDependencies, NamedExpressionDefinitionDependency, NamedExpressionDependency} from '../parser'
 import {ColumnsSpan, RowsSpan, Span} from '../Span'
 import {Statistics, StatType} from '../statistics'
 import {
@@ -228,6 +228,10 @@ export class DependencyGraph {
         if (range.isFinite()) {
           this.correctInfiniteRangesDependenciesByRangeVertex(rangeVertex)
         }
+      } else if (dep instanceof NamedExpressionDefinitionDependency) {
+        const sheetOfVertex = (endVertex as ScalarFormulaVertex).getAddress(this.lazilyTransformingAstService).sheet
+        const { vertex, id } = this.fetchNamedExpressionDefinitionVertex(dep.name, sheetOfVertex)
+        this.graph.addEdge(id ?? vertex, endVertexId)
       } else if (dep instanceof NamedExpressionDependency) {
         const sheetOfVertex = (endVertex as ScalarFormulaVertex).getAddress(this.lazilyTransformingAstService).sheet
         const { vertex, id } = this.fetchNamedExpressionVertex(dep.name, sheetOfVertex)
@@ -242,6 +246,53 @@ export class DependencyGraph {
   public fetchNamedExpressionVertex(expressionName: string, sheetId: number): { vertex: CellVertex, id: Maybe<number>} {
     const namedExpression = this.namedExpressions.namedExpressionOrPlaceholder(expressionName, sheetId)
     return this.fetchCellOrCreateEmpty(namedExpression.address)
+  }
+
+  /**
+   * Returns the vertex that stands for the definition of the named expression in scope on the sheet, creating it and
+   * connecting it to the name's value if needed (see `InternalNamedExpression.definitionAddress`).
+   */
+  public fetchNamedExpressionDefinitionVertex(expressionName: string, sheetId: number): { vertex: CellVertex, id: Maybe<number>} {
+    const namedExpression = this.namedExpressions.namedExpressionOrPlaceholder(expressionName, sheetId)
+    const isNew = this.addressMapping.getCell(namedExpression.definitionAddress) === undefined
+    const result = this.fetchCellOrCreateEmpty(namedExpression.definitionAddress)
+    if (isNew) {
+      this.connectDefinitionVertexToValue(namedExpression)
+    }
+    return result
+  }
+
+  /**
+   * Called after a named expression is added, changed, restored or removed: reconnects its definition vertex to its
+   * value, and marks it dirty, so that the formulas that use the name as a reference are recomputed.
+   */
+  public namedExpressionDefinitionChanged(namedExpression: InternalNamedExpression): void {
+    const definitionVertex = this.addressMapping.getCell(namedExpression.definitionAddress)
+    if (definitionVertex === undefined) {
+      return
+    }
+    this.connectDefinitionVertexToValue(namedExpression)
+    this.graph.markNodeAsDirty(definitionVertex)
+  }
+
+  /**
+   * Makes the definition vertex of a named expression depend on the name's value if and only if the name is defined
+   * and is not a reference. A function reads a reference name as the reference itself, without its value, so an
+   * edge from the value would only make `ROWS(name)` in a cell of that range a cycle, and recompute it on every edit
+   * of the range.
+   */
+  private connectDefinitionVertexToValue(namedExpression: InternalNamedExpression): void {
+    const definitionVertex = this.addressMapping.getCell(namedExpression.definitionAddress)
+    const valueVertex = this.addressMapping.getCell(namedExpression.address)
+    if (definitionVertex === undefined || valueVertex === undefined) {
+      return
+    }
+    const isReference = valueVertex instanceof FormulaVertex && isReferenceExpression(valueVertex.getFormula(this.lazilyTransformingAstService))
+    if (valueVertex instanceof EmptyCellVertex || isReference) {
+      this.graph.removeEdgeIfExists(valueVertex, definitionVertex)
+    } else if (!this.graph.existsEdge(valueVertex, definitionVertex)) {
+      this.graph.addEdge(valueVertex, definitionVertex)
+    }
   }
 
   public exchangeNode(addressFrom: SimpleCellAddress, addressTo: SimpleCellAddress) {
@@ -859,6 +910,7 @@ export class DependencyGraph {
    */
   private isPlaceholder(sheetId: number): boolean {
     return sheetId !== NamedExpressions.SHEET_FOR_WORKBOOK_EXPRESSIONS &&
+      sheetId !== NamedExpressions.SHEET_FOR_DEFINITIONS &&
       !this.sheetMapping.hasSheetWithId(sheetId, { includePlaceholders: false })
   }
 
@@ -915,6 +967,9 @@ export class DependencyGraph {
         return dependencies.map((dependency: CellDependency) => {
           if (dependency instanceof AbsoluteCellRange) {
             return [dependency.start, this.rangeMapping.getVertexOrThrow(dependency.start, dependency.end)]
+          } else if (dependency instanceof NamedExpressionDefinitionDependency) {
+            const namedExpression = this.namedExpressions.namedExpressionOrPlaceholder(dependency.name, address.sheet)
+            return [namedExpression.definitionAddress, this.addressMapping.getCellOrThrow(namedExpression.definitionAddress)]
           } else if (dependency instanceof NamedExpressionDependency) {
             const namedExpression = this.namedExpressions.namedExpressionOrPlaceholder(dependency.name, address.sheet)
             return [namedExpression.address, this.addressMapping.getCellOrThrow(namedExpression.address)]

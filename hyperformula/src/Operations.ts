@@ -51,7 +51,7 @@ import {
   NamedExpressionOptions,
   NamedExpressions
 } from './NamedExpressions'
-import { NamedExpressionDependency, ParserWithCaching, ParsingErrorType, RelativeDependency } from './parser'
+import { NamedExpressionDependency, NamedExpressionDefinitionDependency, ParserWithCaching, ParsingErrorType, RelativeDependency } from './parser'
 import { Ast, ParsingError } from './parser/Ast'
 import { ParsingResult } from './parser/ParserWithCaching'
 import { ColumnsSpan, RowsSpan } from './Span'
@@ -421,6 +421,7 @@ export class Operations {
     const namedExpression = this.namedExpressions.addNamedExpression(expressionName, sheetId, options)
     this.storeNamedExpressionInCell(namedExpression.address, expression)
     this.adjustNamedExpressionEdges(namedExpression, expressionName, sheetId)
+    this.dependencyGraph.namedExpressionDefinitionChanged(namedExpression)
   }
 
   public restoreNamedExpression(namedExpression: InternalNamedExpression, content: ClipboardCell, sheetId?: number) {
@@ -428,6 +429,7 @@ export class Operations {
     this.restoreCell(namedExpression.address, content)
     const restoredNamedExpression = this.namedExpressions.restoreNamedExpression(namedExpression, sheetId)
     this.adjustNamedExpressionEdges(restoredNamedExpression, expressionName, sheetId)
+    this.dependencyGraph.namedExpressionDefinitionChanged(restoredNamedExpression)
   }
 
   public changeNamedExpressionExpression(expressionName: string, newExpression: RawCellContent, sheetId?: number, options?: NamedExpressionOptions): [InternalNamedExpression, ClipboardCell] {
@@ -441,6 +443,7 @@ export class Operations {
     namedExpression.options = options
     const content = this.getClipboardCell(namedExpression.address)
     this.storeNamedExpressionInCell(namedExpression.address, newExpression)
+    this.dependencyGraph.namedExpressionDefinitionChanged(namedExpression)
     return [oldNamedExpression, content]
   }
 
@@ -454,8 +457,13 @@ export class Operations {
     if (sheetId !== undefined) {
       const globalNamedExpression = this.namedExpressions.workbookNamedExpressionOrPlaceholder(expressionName)
       this.dependencyGraph.exchangeNode(namedExpression.address, globalNamedExpression.address)
+      if (this.dependencyGraph.addressMapping.getCell(namedExpression.definitionAddress) !== undefined) {
+        this.dependencyGraph.exchangeNode(namedExpression.definitionAddress, globalNamedExpression.definitionAddress)
+      }
+      this.dependencyGraph.namedExpressionDefinitionChanged(globalNamedExpression)
     } else {
       this.dependencyGraph.setCellEmpty(namedExpression.address)
+      this.dependencyGraph.namedExpressionDefinitionChanged(namedExpression)
     }
     return [
       namedExpression,
@@ -897,10 +905,25 @@ export class Operations {
         const formulaAddress = adjacentNode.getAddress(this.lazilyTransformingAstService)
         const { dependencies } = this.parser.fetchCachedResultForAst(ast)
         for (const dependency of absolutizeDependencies(dependencies, formulaAddress)) {
-          if (dependency instanceof NamedExpressionDependency && dependency.name.toLowerCase() === namedExpression.displayName.toLowerCase()) {
+          if (dependency instanceof NamedExpressionDependency && !(dependency instanceof NamedExpressionDefinitionDependency) && dependency.name.toLowerCase() === namedExpression.displayName.toLowerCase()) {
             this.dependencyGraph.graph.removeEdgeIfExists(globalVertexId as number, adjacentNode)
             this.dependencyGraph.graph.addEdge(localVertexId as number, adjacentNode)
           }
+        }
+      }
+    }
+
+    const globalDefinitionVertex = this.dependencyGraph.addressMapping.getCell(globalNamedExpression.definitionAddress)
+    if (globalDefinitionVertex === undefined) {
+      return
+    }
+    const localDefinitionVertex = this.dependencyGraph.fetchNamedExpressionDefinitionVertex(expressionName, sheetId).vertex
+    for (const adjacentNode of Array.from(this.dependencyGraph.graph.adjacentNodes(globalDefinitionVertex))) {
+      if (adjacentNode instanceof ScalarFormulaVertex && adjacentNode.getAddress(this.lazilyTransformingAstService).sheet === sheetId) {
+        const { dependencies } = this.parser.fetchCachedResultForAst(adjacentNode.getFormula(this.lazilyTransformingAstService))
+        if (dependencies.some(dependency => dependency instanceof NamedExpressionDefinitionDependency && dependency.name.toLowerCase() === namedExpression.displayName.toLowerCase())) {
+          this.dependencyGraph.graph.removeEdgeIfExists(globalDefinitionVertex, adjacentNode)
+          this.dependencyGraph.graph.addEdge(localDefinitionVertex, adjacentNode)
         }
       }
     }
@@ -970,7 +993,14 @@ export class Operations {
           ? this.copyOrFetchGlobalNamedExpressionVertex(expressionName, sourceVertex, addedGlobalNamedExpressions)
           : sourceVertex
 
-      if (targetScopeExpressionVertex !== sourceVertex) {
+      if (namedExpressionDependency instanceof NamedExpressionDefinitionDependency) {
+        const sourceDefinitionVertex = this.dependencyGraph.fetchNamedExpressionDefinitionVertex(expressionName, sourceSheet).vertex
+        const targetDefinitionVertex = this.dependencyGraph.fetchNamedExpressionDefinitionVertex(expressionName, targetAddress.sheet).vertex
+        if (targetDefinitionVertex !== sourceDefinitionVertex) {
+          this.dependencyGraph.graph.removeEdgeIfExists(sourceDefinitionVertex, vertex)
+          this.dependencyGraph.graph.addEdge(targetDefinitionVertex, vertex)
+        }
+      } else if (targetScopeExpressionVertex !== sourceVertex) {
         this.dependencyGraph.graph.removeEdgeIfExists(sourceVertex, vertex)
         this.dependencyGraph.graph.addEdge(targetScopeExpressionVertex, vertex)
       }
@@ -981,6 +1011,7 @@ export class Operations {
 
   private allocateNamedExpressionAddressSpace() {
     this.dependencyGraph.addressMapping.addSheetWithStrategy(NamedExpressions.SHEET_FOR_WORKBOOK_EXPRESSIONS, new SparseStrategy(0, 0))
+    this.dependencyGraph.addressMapping.addSheetWithStrategy(NamedExpressions.SHEET_FOR_DEFINITIONS, new SparseStrategy(0, 0))
   }
 
   private copyOrFetchGlobalNamedExpressionVertex(expressionName: string, sourceVertex: CellVertex, addedNamedExpressions: string[]): CellVertex {
@@ -997,6 +1028,7 @@ export class Operations {
       } else if (sourceVertex instanceof ValueCellVertex) {
         this.setValueToCell(sourceVertex.getValues(), expression.address)
       }
+      this.dependencyGraph.namedExpressionDefinitionChanged(expression)
     }
     return this.dependencyGraph.fetchCellOrCreateEmpty(expression.address).vertex
   }
