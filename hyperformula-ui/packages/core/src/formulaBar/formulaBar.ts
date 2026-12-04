@@ -110,7 +110,7 @@ export class FormulaBar {
       separators: options.editor.engine.getSeparators(),
       tokenPostProcess: (tokens) =>
         annotateNamedExprs(tokens, (name) => options.editor.engine.resolveNamedExpression(name)),
-      onActivate: () => this.activateFromIdle(),
+      onActivate: (typed) => this.activateFromIdle(typed),
       phrases: options.editor.phrases,
       ...(options.icons !== undefined && { icons: options.icons }),
     });
@@ -242,7 +242,7 @@ export class FormulaBar {
     return true;
   }
 
-  private activateFromIdle(): void {
+  private activateFromIdle(typed?: string): void {
     if (this.editing) {
       this.switchToBar();
 
@@ -269,7 +269,10 @@ export class FormulaBar {
     );
     this.pristineValue = this.editor.normalizeFormula(formula);
 
-    const started = this.adapter.beginEdit(address, formula);
+    const started = this.adapter.beginEdit(
+      address,
+      typed === undefined ? formula : `${formula}${typed}`,
+    );
 
     if (!started) {
       this.editing = false;

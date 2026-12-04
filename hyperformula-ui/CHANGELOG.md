@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Changed the `hyperformula` peer dependency from `^3.0.0` to `>=3.0.0`, so `hyperformula-ui` installs next to HyperFormula 4. [#1919](https://github.com/handsontable/hyperformula/pull/1919)
+- **Breaking:** Changed the editor's textarea to a plain multiline textbox. It no longer has `role="combobox"`, `aria-haspopup` or `aria-expanded`, and it sets `aria-controls` only while the suggestion list is shown. Code or tests that find the editor by the combobox role must look for a textbox named "Formula editor" instead. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
+- **Breaking:** Changed the formula bar so that focusing its formula area no longer starts an edit. Enter, F2, a typed character or a click starts it. Code or tests that start a bar edit by focusing `.hfe-formula-bar__idle` must press Enter or click it instead. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
+- Changed the suggestion list and the popup close button to act on a click instead of a mouse press. Pressing a row and releasing the button somewhere else no longer accepts the suggestion. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
+- Changed Tab and Shift+Tab in the function help to move focus back to the editor after the last or before the first stop, instead of cycling inside the help. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 
 ### Fixed
+- Fixed screen readers staying silent when typing changed the first suggestion, because the active suggestion kept the same id. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
+- Fixed the function help's scrollable text having no role or name when it took focus. It is now a region named by the function signature. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
+- Fixed the function help, which has a fixed width of 320px, running past the edge of a narrower viewport. It now shrinks to fit. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 - Fixed screen readers not reading a formula error after its error popup closed, and reading the error code twice and the full engine message while it was open. An error cell's `aria-describedby` now always lists a hidden node with the first sentence of the message, for example `Function name FOO not recognized.`, and the cell no longer gets `aria-errormessage`. [#1914](https://github.com/handsontable/hyperformula/pull/1914)
 
 ## [0.3.7] - 2026-11-23
