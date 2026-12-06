@@ -7,6 +7,7 @@ import {AbsoluteCellRange} from './AbsoluteCellRange'
 import {absolutizeDependencies} from './absolutizeDependencies'
 import {CellError, ErrorType, SimpleCellAddress} from './Cell'
 import {Config} from './Config'
+import {ErrorMessage} from './error-message'
 import {ContentChanges} from './ContentChanges'
 import {ArrayFormulaVertex, DependencyGraph, RangeVertex, Vertex} from './DependencyGraph'
 import {FormulaVertex} from './DependencyGraph/FormulaVertex'
@@ -105,7 +106,7 @@ export class Evaluator {
     } else if (vertex instanceof FormulaVertex) {
       const address = vertex.getAddress(this.lazilyTransformingAstService)
       this.columnSearch.remove(getRawValue(vertex.valueOrUndef()), address)
-      const error = new CellError(ErrorType.CYCLE, undefined, vertex)
+      const error = new CellError(ErrorType.CYCLE, ErrorMessage.Cycle, vertex)
       vertex.setCellValue(error)
       changes.addChange(error, address)
     }
@@ -117,7 +118,7 @@ export class Evaluator {
   private recomputeFormulas(cycled: Vertex[], sorted: Vertex[]): void {
     cycled.forEach((vertex: Vertex) => {
       if (vertex instanceof FormulaVertex) {
-        vertex.setCellValue(new CellError(ErrorType.CYCLE, undefined, vertex))
+        vertex.setCellValue(new CellError(ErrorType.CYCLE, ErrorMessage.Cycle, vertex))
       }
     })
     sorted.forEach((vertex: Vertex) => {
