@@ -590,14 +590,25 @@ export class DateTimePlugin extends FunctionPlugin implements FunctionPluginType
   private isoweeknumCore = (day: number): number => {
     const absoluteDay = Math.floor(this.dateTimeHelper.relativeNumberToAbsoluteNumber(day))
     const date = this.dateTimeHelper.numberToSimpleDate(day)
-    const yearStart = this.dateTimeHelper.dateToNumber({year: date.year, month: 1, day: 1})
-    const yearStartAbsolute = this.dateTimeHelper.relativeNumberToAbsoluteNumber(yearStart)
-    const firstThursdayAbs = yearStartAbsolute + ((4 - yearStartAbsolute) % 7 + 7) % 7
-    const ret = Math.floor((absoluteDay - 1) / 7) - Math.floor((firstThursdayAbs - 1) / 7) + 1
+    const week = Math.floor((absoluteDay - 1) / 7)
+    if (week >= this.isoFirstWeek(date.year + 1)) {
+      return 1
+    }
+    const ret = week - this.isoFirstWeek(date.year) + 1
     if (ret === 0) {
       return this.isoweeknumCore(day - 7) + 1
     }
     return ret
+  }
+
+  /**
+   * Returns the Monday-based week index of ISO week 1 of the given year, the week that holds the year's first Thursday.
+   */
+  private isoFirstWeek(year: number): number {
+    const yearStart = this.dateTimeHelper.dateToNumber({year, month: 1, day: 1})
+    const yearStartAbsolute = this.dateTimeHelper.relativeNumberToAbsoluteNumber(yearStart)
+    const firstThursdayAbs = yearStartAbsolute + ((4 - yearStartAbsolute) % 7 + 7) % 7
+    return Math.floor((firstThursdayAbs - 1) / 7)
   }
 
   private days360Core = (startDate: number, endDate: number, mode: boolean): number => {

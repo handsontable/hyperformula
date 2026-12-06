@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed `DetailedCellError.address` for a typed-in error, an unparsable formula, or an overflow such as `=10^308*10`: the cell and every formula reading it now report the error's own cell, instead of none and each reader's own address. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 - Fixed `#SPILL!` errors reporting no address; their `address` is now the cell whose array result could not spill. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 - Fixed reading a formula cell's value before it was computed throwing a plain `Error` that did not say which cell it was; it now throws `CellValueNotComputedError`, which carries the cell's address. [#444](https://github.com/handsontable/hyperformula/issues/444)
+- Fixed `ISOWEEKNUM` and `WEEKNUM` with return type 21 returning `53` for late-December dates in week 1 of the next year (e.g. `=ISOWEEKNUM(DATE(2024, 12, 30))` now returns `1`). [#1884](https://github.com/handsontable/hyperformula/issues/1884)
 
 ## [4.0.0] - 2026-12-02
 
