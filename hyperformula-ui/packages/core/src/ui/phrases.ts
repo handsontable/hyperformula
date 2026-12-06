@@ -1,5 +1,18 @@
 import type { Phrases } from "./types";
 
+const ERROR_TYPE_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
+  DIV_BY_ZERO: "Division by zero.",
+  NA: "The value is not available.",
+  NAME: "Invalid name.",
+  NUM: "Invalid number.",
+  REF: "Invalid reference.",
+  VALUE: "Wrong type of argument.",
+  CYCLE: "Circular reference.",
+  ERROR: "An error occurred.",
+  CALC: "Calculation error.",
+  LIC: "License key problem.",
+});
+
 /**
  * The English phrases the editor uses unless the `phrases` option replaces them.
  *
@@ -25,6 +38,7 @@ export const DEFAULT_PHRASES: Readonly<Phrases> = Object.freeze({
   cellError: (cellAddress: string, message: string) => `Error in ${cellAddress}: ${message}.`,
   dependentCellErrors: (count: number) =>
     count === 1 ? "1 more cell now contains an error." : `${count} more cells now contain errors.`,
+  errorTypeDescription: (errorType: string) => ERROR_TYPE_DESCRIPTIONS[errorType] ?? null,
 });
 
 export function resolvePhrases(overrides?: Partial<Phrases>): Phrases {

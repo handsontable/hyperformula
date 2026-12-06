@@ -328,6 +328,12 @@ export class FormulaBuilder {
     return undefined;
   }
 
+  private describeCellError(value: unknown): string | null {
+    return cellErrorMessage(value, (errorType) =>
+      this.formulaEditor.phrases.errorTypeDescription(errorType),
+    );
+  }
+
   private announceCommitErrors(
     committedAddress: CellAddress | null,
     changes: EngineValueChange[],
@@ -337,7 +343,7 @@ export class FormulaBuilder {
     }
 
     const committedValue = this.formulaEditor.engine.getCellValue(committedAddress);
-    const committedMessage = cellErrorMessage(committedValue);
+    const committedMessage = this.describeCellError(committedValue);
     const dependentErrorCount = changes.filter(
       (change) =>
         cellErrorMessage(change.newValue) !== null &&
@@ -462,7 +468,7 @@ export class FormulaBuilder {
   markCell(cellEl: HTMLElement, value: unknown): void {
     const previousMessage = cellEl.dataset.hfeError;
 
-    setCellError(cellEl, cellErrorMessage(value));
+    setCellError(cellEl, this.describeCellError(value));
     this.errorPopup.syncCell(cellEl, previousMessage);
   }
 

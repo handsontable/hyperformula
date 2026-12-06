@@ -77,4 +77,10 @@ export interface Phrases {
 
   /** Announcement for other cells that now show an error after a commit. */
   dependentCellErrors: (count: number) => string;
+
+  /**
+   * Description shown after the code of an error that carries no message, by the engine's error
+   * type (`"CYCLE"`, `"REF"`); `null` leaves the bare code.
+   */
+  errorTypeDescription: (errorType: string) => string | null;
 }
