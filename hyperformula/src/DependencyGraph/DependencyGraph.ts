@@ -694,7 +694,11 @@ export class DependencyGraph {
       }
     }
 
-    this.rangeMapping.moveRangesInsideSourceRange(sourceRange, toRight, toBottom, toSheet)
+    const verticesToMerge = this.rangeMapping.moveRangesInsideSourceRange(sourceRange, toRight, toBottom, toSheet)
+    for (const [existingVertex, movedVertex] of verticesToMerge) {
+      this.rerouteDependents(movedVertex, existingVertex)
+      this.removeVertexAndCleanupDependencies(movedVertex)
+    }
   }
 
   /**
