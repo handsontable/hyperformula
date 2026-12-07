@@ -37,6 +37,24 @@ export class Evaluator {
   }
 
   public run(): void {
+    // Recording runtime dependencies, and letting a formula wait for a cell, costs every formula, and only formulas
+    // that call INDIRECT need it. Until one is added, run() and partialRun() evaluate in a plain topological order.
+    if (!this.dependencyGraph.mayHaveRuntimeDependencies()) {
+      this.stats.measure(StatType.EVALUATION, () => {
+        const {sorted, cycled} = this.dependencyGraph.topSortWithScc()
+        cycled.forEach((vertex: Vertex) => this.setCycleErrorOnInitialRun(vertex))
+        sorted.forEach((vertex: Vertex) => {
+          if (vertex instanceof FormulaVertex) {
+            const address = vertex.getAddress(this.lazilyTransformingAstService)
+            const newCellValue = this.recomputeFormulaVertexValueWithoutRuntimeDependencies(vertex, address)
+            this.columnSearch.add(getRawValue(newCellValue), address)
+          } else if (vertex instanceof RangeVertex) {
+            vertex.clearCache()
+          }
+        })
+      })
+      return
+    }
     this.stats.measure(StatType.EVALUATION, () => {
       this.evaluateInPasses(this.dependencyGraph.graph.getNodes(),
         (vertex: Vertex, pass: EvaluationPass) => this.computeVertexOnInitialRun(vertex, pass),
@@ -48,6 +66,15 @@ export class Evaluator {
   public partialRun(vertices: Vertex[]): ContentChanges {
     const changes = ContentChanges.empty()
 
+    if (!this.dependencyGraph.mayHaveRuntimeDependencies()) {
+      this.stats.measure(StatType.EVALUATION, () => {
+        this.dependencyGraph.graph.getTopSortedWithSccSubgraphFromWithoutDeferral(vertices,
+          (vertex: Vertex) => this.recomputeVertexWithoutRuntimeDependencies(vertex, changes),
+          (vertex: Vertex) => this.processVertexOnCycle(vertex, changes),
+        )
+      })
+      return changes
+    }
     this.stats.measure(StatType.EVALUATION, () => {
       this.evaluateInPasses(vertices,
         (vertex: Vertex, pass: EvaluationPass) => this.recomputeVertex(vertex, changes, pass),
@@ -159,18 +186,63 @@ export class Evaluator {
       if (newCellValue === undefined) {
         return NodeProcessingResult.DEFERRED
       }
-      if (newCellValue !== currentValue) {
-        changes.addChange(newCellValue, address)
-        this.columnSearch.change(getRawValue(currentValue), getRawValue(newCellValue), address)
-        return NodeProcessingResult.CHANGED
-      }
-      return NodeProcessingResult.UNCHANGED
+      return this.recordChange(currentValue, newCellValue, address, changes) ? NodeProcessingResult.CHANGED : NodeProcessingResult.UNCHANGED
     } else if (vertex instanceof RangeVertex) {
       vertex.clearCache()
       return NodeProcessingResult.CHANGED
     } else {
       return NodeProcessingResult.CHANGED
     }
+  }
+
+  /**
+   * Like {@link recomputeVertex}, while no formula can have runtime dependencies: no formula waits for a cell. Returns
+   * true if the vertices that depend on this one must be recomputed.
+   */
+  private recomputeVertexWithoutRuntimeDependencies(vertex: Vertex, changes: ContentChanges): boolean {
+    if (vertex instanceof FormulaVertex) {
+      const currentValue = vertex.isComputed() ? vertex.getCellValue() : undefined
+      const address = vertex.getAddress(this.lazilyTransformingAstService)
+      const newCellValue = this.recomputeFormulaVertexValueWithoutRuntimeDependencies(vertex, address)
+      return this.recordChange(currentValue, newCellValue, address, changes)
+    } else if (vertex instanceof RangeVertex) {
+      vertex.clearCache()
+      return true
+    } else {
+      return true
+    }
+  }
+
+  /**
+   * Evaluates a formula vertex and stores its value, while no formula can have runtime dependencies.
+   */
+  private recomputeFormulaVertexValueWithoutRuntimeDependencies(vertex: FormulaVertex, address: SimpleCellAddress): InterpreterValue {
+    if (vertex instanceof ArrayFormulaVertex && this.hasNoSpaceForArray(vertex)) {
+      return vertex.setNoSpace()
+    }
+    const formula = vertex.getFormula(this.lazilyTransformingAstService)
+    return vertex.setCellValue(this.evaluateAstToCellValue(formula, new InterpreterState(address, this.config.useArrayArithmetic, vertex)))
+  }
+
+  /**
+   * Records the new value of a recomputed formula in the changes and in the column search, if it differs from the
+   * current one. Returns true if it does.
+   */
+  private recordChange(currentValue: Maybe<InterpreterValue>, newCellValue: InterpreterValue, address: SimpleCellAddress, changes: ContentChanges): boolean {
+    if (newCellValue === currentValue) {
+      return false
+    }
+    changes.addChange(newCellValue, address)
+    this.columnSearch.change(getRawValue(currentValue), getRawValue(newCellValue), address)
+    return true
+  }
+
+  /**
+   * Returns true if the array formula gets no space for its values: its size depends on a reference, or other cells
+   * take up its range.
+   */
+  private hasNoSpaceForArray(vertex: ArrayFormulaVertex): boolean {
+    return vertex.array.size.isRef || !this.dependencyGraph.isThereSpaceForArray(vertex)
   }
 
   /**
@@ -195,7 +267,7 @@ export class Evaluator {
    * retried once that cell is computed
    */
   private recomputeFormulaVertexValue(vertex: FormulaVertex, address: SimpleCellAddress, evaluationPass: EvaluationPass): Maybe<InterpreterValue> {
-    if (vertex instanceof ArrayFormulaVertex && (vertex.array.size.isRef || !this.dependencyGraph.isThereSpaceForArray(vertex))) {
+    if (vertex instanceof ArrayFormulaVertex && this.hasNoSpaceForArray(vertex)) {
       this.dependencyGraph.clearRuntimeDependencies(vertex)
       return vertex.setNoSpace()
     }

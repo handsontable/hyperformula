@@ -273,7 +273,20 @@ export class Graph<Node extends GraphNode> {
    * Sorts the whole graph topologically. Nodes that are on cycles are kept separate.
    */
   public topSortWithScc(): TopSortResult<Node> {
-    return this.getTopSortedWithSccSubgraphFrom(this.getNodes(), () => NodeProcessingResult.CHANGED, () => { })
+    return this.getTopSortedWithSccSubgraphFromWithoutDeferral(this.getNodes(), () => true, () => { })
+  }
+
+  /**
+   * Like {@link getTopSortedWithSccSubgraphFrom}, for passes in which no node can be deferred.
+   */
+  public getTopSortedWithSccSubgraphFromWithoutDeferral(
+    modifiedNodes: Node[],
+    operatingFunction: (node: Node) => boolean,
+    onCycle: (node: Node) => void
+  ): TopSortResult<Node> {
+    const topSortAlgorithm = new TopSort<Node>(this.nodesSparseArray, this.edgesSparseArray)
+    const modifiedNodesIds = modifiedNodes.map(node => node.idInGraph).filter(id => id !== undefined) as NodeId[]
+    return topSortAlgorithm.getTopSortedWithSccSubgraphFromWithoutDeferral(modifiedNodesIds, operatingFunction, onCycle)
   }
 
   /**

@@ -16,6 +16,7 @@ import {
   PluginArraySizeFunctionType,
   PluginFunctionType
 } from './plugin/FunctionPlugin'
+import {IndirectPlugin} from './plugin/IndirectPlugin'
 import {VersionPlugin} from './plugin/VersionPlugin'
 
 export type FunctionTranslationsPackage = Record<string, TranslationSet>
@@ -49,6 +50,11 @@ export class FunctionRegistry {
   private readonly volatileFunctions: Set<string> = new Set()
   private readonly arrayFunctions: Set<string> = new Set()
   private readonly structuralChangeFunctions: Set<string> = new Set()
+  /**
+   * Functions implemented by {@link IndirectPlugin} or a subclass of it, under any id: they find the cells they read
+   * while they run. Each is also in {@link structuralChangeFunctions}.
+   */
+  private readonly functionsReadingCellsAtRuntime: Set<string> = new Set()
   private readonly functionsWhichDoesNotNeedArgumentsToBeComputed: Set<string> = new Set()
   private readonly functionsMetadata: Map<string, FunctionMetadata> = new Map()
 
@@ -67,7 +73,7 @@ export class FunctionRegistry {
     }
 
     for (const [functionId, plugin] of this.instancePlugins.entries()) {
-      this.categorizeFunction(functionId, validateAndReturnMetadataFromName(functionId, plugin))
+      this.categorizeFunction(functionId, plugin, validateAndReturnMetadataFromName(functionId, plugin))
     }
   }
 
@@ -309,7 +315,17 @@ export class FunctionRegistry {
 
   public isFunctionDependentOnSheetStructureChange = (functionId: string): boolean => this.structuralChangeFunctions.has(functionId)
 
-  private categorizeFunction(functionId: string, functionMetadata: FunctionMetadata): void {
+  /**
+   * Returns true if the function finds the cells it reads while it runs, so a formula that calls it may have runtime
+   * dependencies.
+   */
+  public isFunctionReadingCellsAtRuntime = (functionId: string): boolean => this.functionsReadingCellsAtRuntime.has(functionId)
+
+  /**
+   * Adds a function to the sets the registry answers from (volatile, array, structure-dependent, reading cells at run
+   * time), by its metadata and the plugin that implements it.
+   */
+  private categorizeFunction(functionId: string, plugin: FunctionPluginDefinition, functionMetadata: FunctionMetadata): void {
     if (functionMetadata.isVolatile) {
       this.volatileFunctions.add(functionId)
     }
@@ -321,6 +337,13 @@ export class FunctionRegistry {
     }
     if (functionMetadata.isDependentOnSheetStructureChange) {
       this.structuralChangeFunctions.add(functionId)
+    }
+    if (plugin === IndirectPlugin || plugin.prototype instanceof IndirectPlugin) {
+      // A function that reads cells by address text depends on the sheet structure, whatever its metadata says: that
+      // is why INDIRECT declares it. The parser cache relies on this to look for these functions only in formulas that
+      // depend on the sheet structure.
+      this.structuralChangeFunctions.add(functionId)
+      this.functionsReadingCellsAtRuntime.add(functionId)
     }
     this.functionsMetadata.set(functionId, functionMetadata)
   }

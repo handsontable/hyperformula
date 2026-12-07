@@ -668,15 +668,10 @@ export class Operations {
    * Sets cell content to a formula.
    * Creates a ScalarFormulaVertex and updates the dependency graph and column search index.
    */
-  public setFormulaToCell(address: SimpleCellAddress, size: ArraySize, {
-    ast,
-    hasVolatileFunction,
-    hasStructuralChangeFunction,
-    dependencies
-  }: ParsingResult) {
+  public setFormulaToCell(address: SimpleCellAddress, size: ArraySize, parsingResult: ParsingResult) {
     this.removeCellValueFromColumnSearch(address)
 
-    const arrayChanges = this.dependencyGraph.setFormulaToCell(address, ast, absolutizeDependencies(dependencies, address), size, hasVolatileFunction, hasStructuralChangeFunction)
+    const arrayChanges = this.dependencyGraph.setFormulaToCell(address, parsingResult.ast, absolutizeDependencies(parsingResult.dependencies, address), size, parsingResult)
 
     this.columnSearch.applyChanges(arrayChanges.getChanges())
     this.changes.addAll(arrayChanges)
@@ -716,18 +711,14 @@ export class Operations {
 
   /** Restores a retained formula without depending on its parsing cache entry. */
   public setFormulaToCellFromAst(formula: Ast, address: SimpleCellAddress) {
-    const {
-      ast,
-      hasVolatileFunction,
-      hasStructuralChangeFunction,
-      dependencies
-    } = this.parser.fetchCachedResultForAst(formula)
+    const parsingResult = this.parser.fetchCachedResultForAst(formula)
+    const {ast, dependencies} = parsingResult
     const absoluteDependencies = absolutizeDependencies(dependencies, address)
     const [cleanedAst] = new CleanOutOfScopeDependenciesTransformer(address.sheet).transformSingleAst(ast, address)
     this.parser.rememberNewAst(cleanedAst)
     const cleanedDependencies = filterDependenciesOutOfScope(absoluteDependencies)
     const size = this.arraySizePredictor.checkArraySize(ast, address)
-    this.dependencyGraph.setFormulaToCell(address, cleanedAst, cleanedDependencies, size, hasVolatileFunction, hasStructuralChangeFunction)
+    this.dependencyGraph.setFormulaToCell(address, cleanedAst, cleanedDependencies, size, parsingResult)
   }
 
   /**
@@ -921,8 +912,7 @@ export class Operations {
       if (doesContainRelativeReferences(parsingResult.ast)) {
         throw new NoRelativeAddressesAllowedError()
       }
-      const { ast, hasVolatileFunction, hasStructuralChangeFunction, dependencies } = parsingResult
-      this.dependencyGraph.setFormulaToCell(address, ast, absolutizeDependencies(dependencies, address), ArraySize.scalar(), hasVolatileFunction, hasStructuralChangeFunction)
+      this.dependencyGraph.setFormulaToCell(address, parsingResult.ast, absolutizeDependencies(parsingResult.dependencies, address), ArraySize.scalar(), parsingResult)
     } else if (parsedCellContent instanceof CellContent.Empty) {
       this.setCellEmpty(address)
     } else {
@@ -998,8 +988,7 @@ export class Operations {
       addedNamedExpressions.push(expression.normalizeExpressionName())
       if (sourceVertex instanceof ScalarFormulaVertex) {
         const parsingResult = this.parser.fetchCachedResultForAst(sourceVertex.getFormula(this.lazilyTransformingAstService))
-        const { ast, hasVolatileFunction, hasStructuralChangeFunction, dependencies } = parsingResult
-        this.dependencyGraph.setFormulaToCell(expression.address, ast, absolutizeDependencies(dependencies, expression.address), ArraySize.scalar(), hasVolatileFunction, hasStructuralChangeFunction)
+        this.dependencyGraph.setFormulaToCell(expression.address, parsingResult.ast, absolutizeDependencies(parsingResult.dependencies, expression.address), ArraySize.scalar(), parsingResult)
       } else if (sourceVertex instanceof EmptyCellVertex) {
         this.setCellEmpty(expression.address)
       } else if (sourceVertex instanceof ValueCellVertex) {

@@ -25,6 +25,7 @@ import {LazilyTransformingAstService} from '../LazilyTransformingAstService'
 import {Maybe} from '../Maybe'
 import {NamedExpressions} from '../NamedExpressions'
 import {Ast, collectDependencies, NamedExpressionDependency} from '../parser'
+import {FunctionCallFlags} from '../parser/ParserWithCaching'
 import {ColumnsSpan, RowsSpan, Span} from '../Span'
 import {Statistics, StatType} from '../statistics'
 import {
@@ -61,6 +62,10 @@ export class DependencyGraph {
    * Formulas that have runtime dependencies, whose addresses {@link moveRuntimeDependencyAddresses} keeps current.
    */
   private readonly formulasWithRuntimeDependencies = new Set<FormulaVertex>()
+  /**
+   * Set once a formula that may read cells at run time is added, see {@link mayHaveRuntimeDependencies}.
+   */
+  private formulaReadingCellsAtRuntimeAdded = false
 
   constructor(
     public readonly addressMapping: AddressMapping,
@@ -96,17 +101,16 @@ export class DependencyGraph {
     )
   }
 
-  public setFormulaToCell(address: SimpleCellAddress, ast: Ast, dependencies: CellDependency[], size: ArraySize, hasVolatileFunction: boolean, hasStructuralChangeFunction: boolean): ContentChanges {
+  /**
+   * Puts a formula in a cell: adds its vertex and the edges from its dependencies, marks it dirty, and records what
+   * the parser found about the functions it calls (see `ParsingResult`).
+   */
+  public setFormulaToCell(address: SimpleCellAddress, ast: Ast, dependencies: CellDependency[], size: ArraySize, functionCallFlags: FunctionCallFlags): ContentChanges {
     const newVertex = FormulaVertex.fromAst(ast, address, size, this.lazilyTransformingAstService.version())
     this.exchangeOrAddFormulaVertex(newVertex)
     this.processCellDependencies(dependencies, newVertex)
     this.graph.markNodeAsDirty(newVertex)
-    if (hasVolatileFunction) {
-      this.markAsVolatile(newVertex)
-    }
-    if (hasStructuralChangeFunction) {
-      this.markAsDependentOnStructureChange(newVertex)
-    }
+    this.applyFunctionCallFlags(newVertex, functionCallFlags)
     this.correctInfiniteRangesDependency(address)
     return this.getAndClearContentChanges()
   }
@@ -826,6 +830,31 @@ export class DependencyGraph {
 
   public markAsDependentOnStructureChange(vertex: Vertex): void {
     this.graph.markNodeAsChangingWithStructure(vertex)
+  }
+
+  /**
+   * Marks a formula that was just added as the parser found the functions it calls: volatile, dependent on the sheet
+   * structure, or reading cells at run time (see {@link mayHaveRuntimeDependencies}).
+   */
+  public applyFunctionCallFlags(vertex: FormulaVertex, functionCallFlags: FunctionCallFlags): void {
+    if (functionCallFlags.hasVolatileFunction) {
+      this.markAsVolatile(vertex)
+    }
+    if (functionCallFlags.hasStructuralChangeFunction) {
+      this.markAsDependentOnStructureChange(vertex)
+    }
+    if (functionCallFlags.mayReadCellsAtRuntime) {
+      this.formulaReadingCellsAtRuntimeAdded = true
+    }
+  }
+
+  /**
+   * Returns true once a formula that may read cells at run time has been added, even if it has been removed since.
+   * Only such a formula records runtime dependencies or waits for a cell (see `EvaluationPass`); until one is added,
+   * no formula has either.
+   */
+  public mayHaveRuntimeDependencies(): boolean {
+    return this.formulaReadingCellsAtRuntimeAdded
   }
 
   public forceApplyPostponedTransformations() {

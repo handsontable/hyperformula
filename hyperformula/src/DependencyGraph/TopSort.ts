@@ -23,11 +23,12 @@ export enum NodeProcessingResult {
   DEFERRED = 'DEFERRED',
 }
 
-// node status life cycle: undefined -> ON_STACK -> PROCESSED -> POPPED
+// node status life cycle: undefined -> ON_STACK -> PROCESSED -> POPPED, then FINALIZED once processed in a pass that can defer nodes
 enum NodeVisitStatus {
   ON_STACK,
   PROCESSED,
   POPPED,
+  FINALIZED,
 }
 
 /**
@@ -41,7 +42,6 @@ export class TopSort<T> {
   private nodeStatus: NodeVisitStatus[] = []
   private order: number[] = []
   private sccNonSingletons: boolean[] = []
-  private finalized: boolean[] = []
   private onPullStack: boolean[] = []
   private pullIndex: number[] = []
   private pullLow: number[] = []
@@ -87,11 +87,47 @@ export class TopSort<T> {
   }
 
   /**
+   * Like {@link getTopSortedWithSccSubgraphFrom}, for passes in which no node can be deferred: processes the nodes in
+   * topological order in one walk, without the bookkeeping that pulling a node out of order needs. That bookkeeping
+   * costs every node, which is why the two walks are kept apart. The operating function returns whether the value of
+   * the node changed.
+   */
+  public getTopSortedWithSccSubgraphFromWithoutDeferral(
+    modifiedNodeIds: number[],
+    operatingFunction: (node: T) => boolean,
+    onCycle: (node: T) => void
+  ): TopSortResult<T> {
+    const modifiedNodeIdsReversed = modifiedNodeIds.reverse()
+    modifiedNodeIdsReversed.forEach((id: number) => this.runDFS(id))
+    const shouldBeUpdatedMapping: boolean[] = []
+    modifiedNodeIdsReversed.forEach((t: number) => {
+      shouldBeUpdatedMapping[t] = true
+    })
+    const sorted: T[] = []
+    const cycled: T[] = []
+    this.order.reverse()
+    this.order.forEach((t: number) => {
+      const adjacentNodes = this.getAdjacentNodeIds(t)
+      if (this.isOnCycle(t, adjacentNodes)) {
+        cycled.push(this.nodesSparseArray[t])
+        onCycle(this.nodesSparseArray[t])
+        adjacentNodes.forEach((s: number) => shouldBeUpdatedMapping[s] = true)
+      } else {
+        sorted.push(this.nodesSparseArray[t])
+        if (shouldBeUpdatedMapping[t] && operatingFunction(this.nodesSparseArray[t])) {
+          adjacentNodes.forEach((s: number) => shouldBeUpdatedMapping[s] = true)
+        }
+      }
+    })
+    return {sorted, cycled}
+  }
+
+  /**
    * Returns true if the node was reached by this pass and has not been finalized yet,
    * i.e., its value may still change later in the pass.
    */
   public isPending(id: number): boolean {
-    return Boolean(this.inSCC[id]) && !this.finalized[id]
+    return Boolean(this.inSCC[id]) && this.nodeStatus[id] !== NodeVisitStatus.FINALIZED
   }
 
   /**
@@ -219,10 +255,12 @@ export class TopSort<T> {
     this.order.reverse()
 
     for (const t of this.order) {
-      if (this.finalized[t] || this.nodesSparseArray[t] === undefined) {
+      if (this.nodeStatus[t] === NodeVisitStatus.FINALIZED || this.nodesSparseArray[t] === undefined) {
         continue
       }
-      this.pullRequests = []
+      if (this.pullRequests.length > 0) {
+        this.pullRequests = []
+      }
       if (this.processNode(t, onCycle, operatingFunction) === NodeProcessingResult.DEFERRED) {
         this.pullFor(t, onCycle, operatingFunction)
       }
@@ -285,7 +323,9 @@ export class TopSort<T> {
         continue
       }
 
-      this.pullRequests = []
+      if (this.pullRequests.length > 0) {
+        this.pullRequests = []
+      }
       if (this.processNode(t, onCycle, operatingFunction) === NodeProcessingResult.DEFERRED) {
         this.recordRequests(t)
         continue
@@ -351,7 +391,17 @@ export class TopSort<T> {
     this.cycled.push(node)
     onCycle(node)
     this.getAdjacentNodeIds(t).forEach((s: number) => this.shouldBeUpdatedMapping[s] = true)
-    this.finalized[t] = true
+    this.nodeStatus[t] = NodeVisitStatus.FINALIZED
+  }
+
+  /**
+   * Returns true if the node is on a cycle: in a strongly connected component of more than one node, or reading itself.
+   */
+  private isOnCycle(t: number, adjacentNodes: number[]): boolean {
+    // The following line is a potential performance bottleneck.
+    // Array.includes() is O(n) operation, which makes the whole algorithm O(n^2).
+    // Idea for improvement: use Set<T>[] instead of number[][] for edgesSparseArray.
+    return this.sccNonSingletons[t] || adjacentNodes.includes(t)
   }
 
   /**
@@ -362,17 +412,14 @@ export class TopSort<T> {
     const node = this.nodesSparseArray[t]
     const adjacentNodes = this.getAdjacentNodeIds(t)
 
-    // The following line is a potential performance bottleneck.
-    // Array.includes() is O(n) operation, which makes the whole algorithm O(n^2).
-    // Idea for improvement: use Set<T>[] instead of number[][] for edgesSparseArray.
-    if (this.sccNonSingletons[t] || adjacentNodes.includes(t)) {
+    if (this.isOnCycle(t, adjacentNodes)) {
       this.finalizeOnCycle(t, onCycle)
       return NodeProcessingResult.CHANGED
     }
 
     if (!this.shouldBeUpdatedMapping[t]) {
       this.sorted.push(node)
-      this.finalized[t] = true
+      this.nodeStatus[t] = NodeVisitStatus.FINALIZED
       return NodeProcessingResult.UNCHANGED
     }
 
@@ -383,7 +430,7 @@ export class TopSort<T> {
     }
 
     this.sorted.push(node)
-    this.finalized[t] = true
+    this.nodeStatus[t] = NodeVisitStatus.FINALIZED
     if (result === NodeProcessingResult.CHANGED) {
       adjacentNodes.forEach((s: number) => this.shouldBeUpdatedMapping[s] = true)
     }

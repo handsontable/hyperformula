@@ -13,13 +13,15 @@ export interface CacheEntry {
   relativeDependencies: RelativeDependency[],
   hasVolatileFunction: boolean,
   hasStructuralChangeFunction: boolean,
+  mayReadCellsAtRuntime: boolean,
 }
 
-const buildCacheEntry = (ast: Ast, relativeDependencies: RelativeDependency[], hasVolatileFunction: boolean, hasStructuralChangeFunction: boolean) => ({
+const buildCacheEntry = (ast: Ast, relativeDependencies: RelativeDependency[], hasVolatileFunction: boolean, hasStructuralChangeFunction: boolean, mayReadCellsAtRuntime: boolean) => ({
   ast,
   relativeDependencies,
   hasVolatileFunction,
-  hasStructuralChangeFunction
+  hasStructuralChangeFunction,
+  mayReadCellsAtRuntime,
 })
 
 /** Links cached results in access order so eviction does not scan the cache. */
@@ -49,7 +51,17 @@ export class Cache {
   /** Builds parsing metadata and caches it, evicting the least recently used entry. */
   public set(hash: string, ast: Ast): CacheEntry {
     const astRelativeDependencies = collectDependencies(ast, this.functionRegistry)
-    const cacheEntry = buildCacheEntry(ast, astRelativeDependencies, doesContainFunctions(ast, this.functionRegistry.isFunctionVolatile), doesContainFunctions(ast, this.functionRegistry.isFunctionDependentOnSheetStructureChange))
+    const hasStructuralChangeFunction = doesContainFunctions(ast, this.functionRegistry.isFunctionDependentOnSheetStructureChange)
+    // A function that reads cells at run time is always structure-dependent too (see FunctionRegistry), so only a
+    // formula that calls a structure-dependent function is searched for one.
+    const mayReadCellsAtRuntime = hasStructuralChangeFunction && doesContainFunctions(ast, this.functionRegistry.isFunctionReadingCellsAtRuntime)
+    const cacheEntry = buildCacheEntry(
+      ast,
+      astRelativeDependencies,
+      doesContainFunctions(ast, this.functionRegistry.isFunctionVolatile),
+      hasStructuralChangeFunction,
+      mayReadCellsAtRuntime,
+    )
     if (this.maxSize === 0) {
       return cacheEntry
     }
