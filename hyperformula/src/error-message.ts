@@ -64,7 +64,7 @@ export class ErrorMessage {
   public static NegativeCount = 'Count cannot be negative.'
   public static ParseError = 'Parsing error.'
   public static SheetRef = 'Sheet does not exist.'
-  public static Cycle = 'Circular reference: a formula depends on its own result, directly or through other cells.'
+  public static Cycle = 'Circular reference: a formula refers to its own cell, directly or through other cells.'
   public static PeriodLong = 'Period number cannot exceed life length.'
   public static InvalidDate = 'Invalid date.'
   public static BitshiftLong = 'Result of bitshift is too long.'
