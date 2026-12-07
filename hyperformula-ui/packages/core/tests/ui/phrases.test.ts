@@ -8,17 +8,17 @@ describe("DEFAULT_PHRASES.cellError", () => {
     );
   });
 
-  it("does not add a second full stop after a message that ends with one", () => {
+  it("ends with the message's own full stop when the message ends with one", () => {
     expect(DEFAULT_PHRASES.cellError("A1", "#CYCLE! — Circular reference.")).toBe(
       "Error in A1: #CYCLE! — Circular reference.",
     );
   });
 
-  it("does not add a full stop after a bare error code that ends with an exclamation mark", () => {
+  it("ends with the exclamation mark of a bare error code", () => {
     expect(DEFAULT_PHRASES.cellError("A1", "#REF!")).toBe("Error in A1: #REF!");
   });
 
-  it("does not add a full stop after a bare error code that ends with a question mark", () => {
+  it("ends with the question mark of a bare error code", () => {
     expect(DEFAULT_PHRASES.cellError("A1", "#NAME?")).toBe("Error in A1: #NAME?");
   });
 });
