@@ -26,7 +26,7 @@ returns a cycle error regardless of whether TRUE or FALSE causes
 a circular reference.
 * Named ranges behave differently depending on where they are used in a formula. For details, see [Using named ranges in formulas](named-expressions.md#using-named-ranges-in-formulas).
 * [Custom functions](custom-functions.md) don't automatically recalculate the size of their [result arrays](custom-functions.md#return-an-array-of-data) when the formula dependencies change.
-* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
+* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column, and one row on a sheet with no cells, where a whole row covers one column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
   * a value is added to the source, below the data the formula was first calculated with,
   * a value is written below the last used row of the source's sheet, in any column: the formula returns `#SPILL!` the next time it is calculated,
   * more values match a `FILTER` condition.
@@ -107,7 +107,7 @@ a circular reference.
 
 * Column indexes must be supplied as separate scalar arguments. When an array of indexes is passed, only its first index is used: `=CHOOSECOLS(A1:C3, {1,2})` returns column A only. A range of indexes returns `#VALUE!`.
 
-* A whole-column source can spill when the formula is in the first row, regardless of whether the source is on the same sheet. Below the first row, the formula returns `#SPILL!` because its result would extend beyond the worksheet edge; inside another function, such as `=SUM(CHOOSECOLS(A:A, 1))`, it is computed. In the first row, or inside another function, an empty source returns `#N/A` because its effective range is empty. Finite-height sources are supported.
+* A whole-column source can spill when the formula is in the first row, regardless of whether the source is on the same sheet. Below the first row, the formula returns `#SPILL!` because its result would extend beyond the worksheet edge; inside another function, such as `=SUM(CHOOSECOLS(A:A, 1))`, it is computed. Finite-height sources are supported.
 
 * HyperFormula reserves a dynamic array's predicted spill range before evaluating the formula. If that range is blocked, a runtime error in a source or non-literal column-index expression can therefore be reported as `#SPILL!`. For a source of finite width, errors in literal column indexes are detected before spill allocation.
 
@@ -115,7 +115,7 @@ a circular reference.
 
 * Row indexes must be supplied as separate scalar arguments. Passing multiple indexes through an array or range argument is not supported.
 
-* A whole-row source can spill when the formula is in the first column, regardless of whether the source is on the same sheet. A formula outside the first column returns `#SPILL!` because its result would extend beyond the worksheet edge. An empty source returns `#N/A` because its effective range is empty. Finite-width sources are supported.
+* A whole-row source can spill when the formula is in the first column, regardless of whether the source is on the same sheet. A formula outside the first column returns `#SPILL!` because its result would extend beyond the worksheet edge. Finite-width sources are supported.
 
 * HyperFormula reserves a dynamic array's predicted spill range before evaluating the formula. If that range is blocked, a runtime error in a source or non-literal row-index expression can therefore be reported as `#SPILL!`. Errors in literal row indexes are detected before spill allocation.
 
