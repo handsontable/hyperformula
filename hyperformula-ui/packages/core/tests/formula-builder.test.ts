@@ -357,7 +357,7 @@ describe("FormulaBuilder", () => {
 
       builder.markCell(cell, { type: "REF", value: "#REF!" });
 
-      expect(cell.dataset.hfeError).toBe("#REF!");
+      expect(cell.dataset.hfeError).toBe("#REF! — Invalid reference.");
       expect(cell.classList.contains(CN.cellError)).toBe(true);
     });
 
