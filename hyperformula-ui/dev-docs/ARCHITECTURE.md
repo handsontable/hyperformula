@@ -118,8 +118,9 @@ cell is a focusable `role="textbox"` placeholder (`tabindex="0"`, `aria-label="F
 input"`, no `aria-readonly`) whose idle overlay is AT-visible, so the current formula reads
 as the textbox value. **Focus alone does not start an edit** (WCAG 3.2.1, On Focus): Tab and
 Shift+Tab land on the placeholder and stop there. Enter, F2, a printable key, or a click
-activates the shared editor. Enter and F2 are consumed; a printable key is not, so once the
-editor takes focus the browser inserts the character into it. A click activates on `click`;
+activates the shared editor. All three keys are consumed: a printable key is passed on as
+`beginEdit(address, formula + key)`, so the editor opens on the cell formula with the
+character appended, also in adapters that mount the editor later. A click activates on `click`;
 the `mousedown` only calls `preventDefault`, so focus does not move first. `role="button"` was rejected: the cell is input-like, not
 button-like. A role-less named div was rejected: naming `role=generic` is ARIA-prohibited.
 While the overlay editor is mounted the placeholder drops to `tabindex="-1"` so Shift+Tab
