@@ -34,7 +34,7 @@ Styles are injected automatically on first use; there is no CSS file to import.
 
 ## Translations
 
-The editor's accessible names, hints and screen-reader announcements are English by default. Pass the ones you want to replace through the `phrases` option; phrases that take a value are functions:
+The editor's accessible names, hints, screen-reader announcements and error descriptions are English by default. Pass the ones you want to replace through the `phrases` option; phrases that take a value are functions:
 
 ```ts
 new FormulaBuilder({

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added the `errorTypeDescription` phrase, which describes an error without a message by its type, for example `Invalid reference.` for `#REF!`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
+
+### Fixed
+- Fixed the error tooltip, screen-reader description and commit announcement showing only the code for an error without a message, and the default announcement ending with two full stops. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
+
 ## [0.3.8] - 2026-12-03
 
 ### Changed

@@ -244,7 +244,8 @@ HyperFormula does not force any specific interaction with the user
 (i.e., displaying a warning ) when circular reference happens.
 
 When circular reference happens, HyperFormula returns #CYCLE as
-the value of the cell where the circular reference occurred. After
+the value of the cell where the circular reference occurred. The
+error's `message` property describes the circular reference. After
 some CRUD operation is performed, the error might disappear when it is no longer
 a cyclic dependency. No matter the outcome, other cells are
 calculated normally and the dependency graph is updated. It

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NullAdapter } from "../src/adapter/nullAdapter";
 import type { HyperFormulaLike } from "../src/engine/types";
 import { FormulaBuilder } from "../src/formulaBuilder";
@@ -357,8 +357,37 @@ describe("FormulaBuilder", () => {
 
       builder.markCell(cell, { type: "REF", value: "#REF!" });
 
-      expect(cell.dataset.hfeError).toBe("#REF!");
+      expect(cell.dataset.hfeError).toBe("#REF! — Invalid reference.");
       expect(cell.classList.contains(CN.cellError)).toBe(true);
+    });
+
+    it("describes a HyperFormula error that has no message by its type", () => {
+      const cell = document.createElement("td");
+
+      builder.markCell(cell, { type: "CYCLE", value: "#CYCLE!" });
+
+      expect(cell.dataset.hfeError).toBe("#CYCLE! — Circular reference.");
+    });
+
+    it("keeps the bare code for an error type that has no description", () => {
+      const cell = document.createElement("td");
+
+      builder.markCell(cell, { type: "SPILL", value: "#SPILL!" });
+
+      expect(cell.dataset.hfeError).toBe("#SPILL!");
+    });
+
+    it("describes an error that has no message in the phrases the host passed", () => {
+      const scoped = new FormulaBuilder({
+        rootEl,
+        phrases: { errorTypeDescription: () => "Zirkelbezug." },
+      });
+      onTestFinished(() => scoped.destroy());
+      const cell = document.createElement("td");
+
+      scoped.markCell(cell, { type: "CYCLE", value: "#CYCLE!" });
+
+      expect(cell.dataset.hfeError).toBe("#CYCLE! — Zirkelbezug.");
     });
 
     it("clears a previous error when given a non-error value", () => {
@@ -892,6 +921,22 @@ describe("FormulaBuilder", () => {
       });
 
       expect(liveRegionText()).toBe("Error in A1: #N/A — value not found.");
+    });
+
+    it("announces the description of the error type when the committed error has no message", () => {
+      scoped = new FormulaBuilder({
+        rootEl: host,
+        adapter,
+        hyperformula: engine as never,
+        onCommit: () => {
+          engine.setCellValue(0, 0, { type: "CYCLE", value: "#CYCLE!" });
+        },
+        phrases: { cellError: (cellAddress, message) => `${cellAddress}: ${message}` },
+      });
+      scoped.openEditor(mount, "=A1");
+      press(mount, "Enter");
+
+      expect(liveRegionText()).toBe("A1: #CYCLE! — Circular reference.");
     });
 
     it("appends a dependent-error count when the commit breaks other cells", () => {

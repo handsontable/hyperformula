@@ -8,14 +8,21 @@ const BARE_ERROR_CODE = /^#\S+$/;
  * Extracts a display message from an engine error value (`#CODE — message`), or `null` when
  * `value` is not an error.
  *
+ * @param describeType - Describes an error that carries no message by its engine error type;
+ * without it, or when it returns `null` or an empty string, such an error yields its bare code.
  * @category Popups
  */
-export function cellErrorMessage(value: unknown): string | null {
+export function cellErrorMessage(
+  value: unknown,
+  describeType?: (errorType: string) => string | null,
+): string | null {
   if (typeof value === "object" && value !== null && "type" in (value as object)) {
     const errorValue = value as { value?: string; type?: string; message?: string };
-    const code = errorValue.value || `#${errorValue.type ?? "ERROR"}`;
+    const errorType = errorValue.type ?? "ERROR";
+    const code = errorValue.value || `#${errorType}`;
+    const description = errorValue.message || describeType?.(errorType);
 
-    return errorValue.message ? `${code} — ${errorValue.message}` : code;
+    return description ? `${code} — ${description}` : code;
   }
 
   return null;

@@ -25,6 +25,34 @@ describe("cellErrorMessage", () => {
   it("falls back to #<type> when no value string is given", () => {
     expect(cellErrorMessage({ type: "NAME" })).toBe("#NAME");
   });
+
+  it("appends the description of the error type when the error has no message", () => {
+    const describe = (errorType: string) => (errorType === "CYCLE" ? "Circular reference." : null);
+
+    expect(cellErrorMessage({ type: "CYCLE", value: "#CYCLE!" }, describe)).toBe(
+      "#CYCLE! — Circular reference.",
+    );
+  });
+
+  it("keeps the error's own message over the description of its type", () => {
+    const describe = () => "Invalid reference.";
+
+    expect(
+      cellErrorMessage({ type: "REF", value: "#REF!", message: "bad reference" }, describe),
+    ).toBe("#REF! — bad reference");
+  });
+
+  it("returns the bare code when the error type has no description", () => {
+    const describe = () => null;
+
+    expect(cellErrorMessage({ type: "SPILL", value: "#SPILL!" }, describe)).toBe("#SPILL!");
+  });
+
+  it("returns the bare code when the error type's description is empty", () => {
+    const describe = () => "";
+
+    expect(cellErrorMessage({ type: "CYCLE", value: "#CYCLE!" }, describe)).toBe("#CYCLE!");
+  });
 });
 
 describe("setCellError", () => {

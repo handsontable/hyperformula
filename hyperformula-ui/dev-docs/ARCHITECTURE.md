@@ -764,6 +764,14 @@ inside their host-specific renderers, because each host renders cells differentl
 - Plain table: the host's own `renderCell` (the plain table has no host library, so its grid
   scaffolding is example code — see "Adapter scope" below)
 
+`markCell` writes `cellErrorMessage(value, describeType)`: the error's code, then ` — ` and the
+engine's message. An error the engine gives no message gets the `errorTypeDescription` phrase
+for its error type instead (`CYCLE` → `Circular reference.`), so the tooltip, the cell's
+description and the commit announcement never show the bare code alone, which would only repeat
+the cell. The phrase is keyed by the engine's type, not by the code, because the code is
+translated (`#CYKL!` in Polish). A type the phrase returns `null` for keeps the bare code.
+`cellErrorMessage` called without `describeType` keeps the bare code too.
+
 `markCell` also keeps the tooltip in step with the mark, through `ErrorPopup.syncCell(cell,
 previousMessage)`. Hosts repaint often (Handsontable on every draw), so a repaint that leaves
 the message unchanged leaves the tooltip and the suppression alone. When the message changes on the cell the tooltip shows,
