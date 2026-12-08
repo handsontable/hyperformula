@@ -207,8 +207,6 @@ export class PopupController {
   applySuggestionsAria(state: SuggestionsAriaState): void {
     const textarea = this.ctx.input.textarea;
 
-    textarea.setAttribute("aria-expanded", state.expanded ? "true" : "false");
-
     if (state.expanded) {
       textarea.setAttribute("aria-controls", state.listboxId);
     } else {

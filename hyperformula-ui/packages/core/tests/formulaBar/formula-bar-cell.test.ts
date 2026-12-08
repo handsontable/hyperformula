@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FormulaBarCell } from "../../src/formulaBar/formulaBarCell";
 import { CN } from "../../src/theme/classNames";
+import { clickElement } from "../helpers";
 
 function cell(knownFunctions = new Set(["SUM"]), onActivate = vi.fn()) {
   const formulaCell = new FormulaBarCell({ knownFunctions, onActivate });
@@ -52,15 +53,17 @@ describe("FormulaBarCell", () => {
     expect(formulaCell.overlayMount.hidden).toBe(true);
   });
 
-  it("fires onActivate on idle mousedown and stops propagation", () => {
+  it("fires onActivate on idle click and stops propagation", () => {
     const { container, formulaCell, onActivate } = cell();
     const outerListener = vi.fn();
 
     document.body.addEventListener("mousedown", outerListener);
+    document.body.addEventListener("click", outerListener);
     formulaCell.renderValue("=1");
     const idle = container.querySelector(".hfe-formula-bar__idle") as HTMLElement;
-    idle.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(idle);
     document.body.removeEventListener("mousedown", outerListener);
+    document.body.removeEventListener("click", outerListener);
 
     expect(onActivate).toHaveBeenCalledOnce();
     expect(outerListener).not.toHaveBeenCalled();
@@ -86,22 +89,104 @@ describe("FormulaBarCell", () => {
     expect(container.querySelector(".hfe-formula-bar__idle")?.textContent).toContain("=SUM(A1)");
   });
 
-  it("activates on focus", () => {
+  it("does not activate on focus", () => {
     const { idleEl, onActivate } = cell();
 
+    idleEl.focus();
     idleEl.dispatchEvent(new FocusEvent("focus"));
 
-    expect(onActivate).toHaveBeenCalledOnce();
+    expect(onActivate).not.toHaveBeenCalled();
   });
 
-  it("keeps single activation on mouse click", () => {
+  it("does not activate on a bare mouse press, only on the click that follows", () => {
     const { idleEl, onActivate } = cell();
     const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
 
     idleEl.dispatchEvent(mouseDown);
 
     expect(mouseDown.defaultPrevented).toBe(true);
+    expect(onActivate).not.toHaveBeenCalled();
+
+    idleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+
     expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["Enter", "F2"])("activates on %s and consumes the key", (key) => {
+    const { idleEl, onActivate } = cell();
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+
+    idleEl.dispatchEvent(event);
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    "a",
+    "=",
+    "1",
+    " ",
+  ])("activates on the printable key %j and hands the character over", (key) => {
+    const { idleEl, onActivate } = cell();
+    const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+
+    idleEl.dispatchEvent(event);
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(onActivate).toHaveBeenCalledWith(key);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it.each([
+    { key: "Tab" },
+    { key: "Tab", shiftKey: true },
+    { key: "ArrowLeft" },
+    { key: "Escape" },
+    { key: "c", ctrlKey: true },
+    { key: "v", metaKey: true },
+  ])("does not activate on $key with ctrl $ctrlKey, meta $metaKey, shift $shiftKey", (init) => {
+    const { idleEl, onActivate } = cell();
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+    idleEl.dispatchEvent(event);
+
+    expect(onActivate).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("does not activate on a key pressed during IME composition", () => {
+    const { idleEl, onActivate } = cell();
+
+    idleEl.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "a", isComposing: true, bubbles: true }),
+    );
+
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it("activates on an AltGraph character, which reports Ctrl and Alt together", () => {
+    const { idleEl, onActivate } = cell();
+
+    idleEl.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ą", ctrlKey: true, altKey: true, bubbles: true }),
+    );
+
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not activate on Ctrl+Enter or a Ctrl or Cmd shortcut", () => {
+    const { idleEl, onActivate } = cell();
+
+    for (const init of [
+      { key: "Enter", ctrlKey: true },
+      { key: "c", ctrlKey: true },
+      { key: "v", metaKey: true },
+    ]) {
+      idleEl.dispatchEvent(new KeyboardEvent("keydown", { ...init, bubbles: true }));
+    }
+
+    expect(onActivate).not.toHaveBeenCalled();
   });
 
   it("removes the placeholder from the tab order while the overlay editor is shown", () => {
