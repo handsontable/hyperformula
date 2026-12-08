@@ -26,7 +26,17 @@ returns a cycle error regardless of whether TRUE or FALSE causes
 a circular reference.
 * Named ranges behave differently depending on where they are used in a formula. For details, see [Using named ranges in formulas](named-expressions.md#using-named-ranges-in-formulas).
 * [Custom functions](custom-functions.md) don't automatically recalculate the size of their [result arrays](custom-functions.md#return-an-array-of-data) when the formula dependencies change.
-* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. If its result grows past that size, for example because the source grows or more values match a `FILTER` condition, the formula returns the `#SPILL!` error until the result fits again. Clearing cells that made the source taller is not enough, because the sheet keeps its size; removing those rows or columns is.
+* An array formula over a whole column or row (e.g., `=SORT(A:A)`) keeps the size it had when it was first calculated. A whole column covers every row of the sheet up to its last used row, in any column. If the result grows past the size it kept, the formula returns the `#SPILL!` error until the result fits again. The result grows when:
+  * a value is added to the source, below the data the formula was first calculated with,
+  * a value is written below the last used row of the source's sheet, in any column: the formula returns `#SPILL!` the next time it is calculated,
+  * more values match a `FILTER` condition.
+
+  Clearing the cells that made the sheet taller doesn't bring the result back, and neither does undoing the edit that added them, because the sheet keeps its size. To bring the result back, do one of these:
+  * remove those rows or columns, with [`removeRows()`](../api/classes/hyperformula.md#removerows) or [`removeColumns()`](../api/classes/hyperformula.md#removecolumns),
+  * enter the formula again,
+  * call [`rebuildAndRecalculate()`](../api/classes/hyperformula.md#rebuildandrecalculate).
+
+  To avoid the error, use a bounded range that is larger than your data, such as `=FILTER(A1:A1000, A1:A1000<>"")`. The formula keeps room for the whole range, so its result grows with the data, but every cell of that room must stay empty: a value in `B500` makes `=FILTER(A1:A1000, A1:A1000<>"")` in `B1` return `#SPILL!`.
 * There is no relative referencing in named ranges.
 * The library doesn't offer (at least not yet) the following features:
   * 3D references
@@ -48,6 +58,7 @@ a circular reference.
 * The FILTER function accepts either single rows of equal width or single columns of equal height. In other words, all arrays passed to the FILTER function must have equal dimensions, and at least one of those dimensions must be 1.
 * Array-producing functions (e.g., SEQUENCE, FILTER) require their output dimensions to be determinable at parse time. Passing cell references or formulas as dimension arguments (e.g., `=SEQUENCE(A1)`) results in a `#VALUE!` error, because the output size cannot be resolved before evaluation.
 * `FILTER` and `UNIQUE` reserve the size of their source before they are evaluated, because the size of their result is not known until then. Near the sheet edge set by [`maxRows`](../api/interfaces/configparams.md#maxrows) and [`maxColumns`](../api/interfaces/configparams.md#maxcolumns), they return `#SPILL!` when that reserved area does not fit, even if the result itself would. For example, with `maxRows` set to `4` and 1 to 4 in `A1:A4`, `=FILTER(A1:A4, A1:A4>2)` in `B3` returns `#SPILL!`.
+* `DROP`, `CHOOSECOLS`, `TRIMRANGE`, `WRAPROWS` and `WRAPCOLS` over a whole column or row can't spill later if their result is a single cell when the formula is first calculated, for example `=DROP(A:A, 1)` with values in `A1` and `A2` only. When the sheet then gets taller and the result needs more cells, the formula returns the `#VALUE!` error ("Cell range not allowed.") instead of `#SPILL!`. Undoing the edit doesn't bring the result back. To bring it back, enter the formula again, call [`rebuildAndRecalculate()`](../api/classes/hyperformula.md#rebuildandrecalculate), or remove the added rows or columns. To avoid the error, use a bounded range that is larger than your data, such as `=DROP(A1:A1000, 1)`.
 * INDEX spills a whole row or column only when `row_num` or `column_num` is a number and the first argument is a range or an array, such as `=INDEX(A1:C3, 0, 2)`. When the `0` comes from a cell reference or a formula, such as `=INDEX(A1:C3, B5, 2)`, or the first argument is a named expression, the result can't spill and the formula returns a `#VALUE!` error; inside another function, such as `=SUM(INDEX(A1:C3, B5, 2))`, it works. A whole row or column of a whole-column or whole-row reference, such as `=INDEX(A:A, 0)`, doesn't spill either.
 * `MODE.MULT` and `FREQUENCY` reserve their result area before evaluation, from the size of every argument of `MODE.MULT` and of the `bins_array` of `FREQUENCY`: `MODE.MULT` half as many rows as values passed to it, rounded down, and at least one, `FREQUENCY` one row per cell of `bins_array` plus one. Rows the result does not fill stay empty, and a value in any reserved cell makes the formula return `#SPILL!`. When one of these arguments has no fixed size before evaluation, the formula takes a single cell, and a result of more than one cell is `#VALUE!`. This is the case for a whole-column or whole-row range such as `A:A` or `2:2`, a named expression, and a function whose result size depends on cell values, such as `SEQUENCE(A1)`. Use a bounded range such as `A1:A100` instead.
 * TEXTSPLIT can size its result only when the text, the delimiters, `ignore_empty` and `match_mode` are literals (a number may carry a sign). With any other argument, such as `=TEXTSPLIT(A1, ",")` or `=TEXTSPLIT("a"&",b", ",")`, a result larger than one cell is `#VALUE!`. Inside another function, for example `=INDEX(TEXTSPLIT(A1, ","), 1, 2)`, any argument works, except that a range or array of several cells as the text, `ignore_empty` or `match_mode` is `#VALUE!`.
@@ -56,7 +67,6 @@ a circular reference.
 ### TEXT function
 
 * The built-in number formatter does not implement these Excel number formats, so a mask that uses one returns a different result than in Excel:
-  * percent scaling (`0.00%`),
   * scaling by a grouping character at the end of the number (`0,,`): `=TEXT(5000000, "0,,")` returns `5000000,,`, where Excel returns `5`,
   * the `?` placeholder,
   * scientific notation (`0.00E+00`),
@@ -116,6 +126,16 @@ a circular reference.
 * `TREND` and `GROWTH` determine their result size before evaluation: from `new_x`, or from `known_y` when `new_x` is omitted. If an input expression returns a different size at evaluation, they return `#VALUE!`.
 
 * `LOGEST` returns the same layout as `LINEST`, and the `LINEST` limitations above apply to it: `stats` must be a constant, and the result width is determined from the predictor dimensions before evaluation.
+
+### TOROW and TOCOL functions
+
+* When TOCOL flattens a whole-column reference, such as `A:A`, that is on the formula's own sheet or may keep blank cells (`ignore` 0 or 2, or an `ignore` read from a cell or computed by a formula), the result spills from the first row only. Below the first row, the formula returns `#SPILL!`, and two or more such columns return `#SPILL!` in any row. A whole column of another sheet with blank cells skipped, such as `=TOCOL(Sheet2!A:A, 1)`, spills in any row. Inside another function, such as `=TAKE(TOCOL(Sheet2!A:A), 5)`, the result is computed. TOROW behaves the same way with whole rows and the first column.
+
+* A whole-column reference flattened by TOROW returns `#SPILL!` when it may keep blank cells, and also with blank cells skipped when it is on the formula's own sheet. A whole column of another sheet with blank cells skipped, such as `=TOROW(Sheet2!A:A, 1)`, spills its kept values.
+
+* TOROW or TOCOL over a whole column or row returned by another function, such as `DROP(Sheet2!A:A, 1)`, can return `#SPILL!` where Excel spills, or spill where Excel returns `#SPILL!`, depending on that function and the cell the TOROW or TOCOL formula is in. For example, `=TOCOL(DROP(Sheet2!A:A, 1), 1)` entered in row 5 returns `#SPILL!` where Excel spills the kept values, and `=TOROW(DROP(Sheet2!A:A, 1))` entered in row 1 spills where Excel returns `#SPILL!`.
+
+* When formulas on two sheets flatten each other's whole columns below the first row and skip blank cells, for example `=TOCOL(Sheet2!A:A, 1)` in cell B5 of Sheet1 and `=TOCOL(Sheet1!A:A, 1)` in cell B5 of Sheet2, the space reserved for each result counts toward the size of the other sheet. Both sheets get taller than their data, and taller again each time one of these formulas is entered again. The results stay correct. TOROW behaves the same way with whole rows right of the first column, and so do `=TOROW(Sheet2!A:A, 1)` in Sheet1 and `=TOCOL(Sheet1!5:5)` in Sheet2.
 
 ### OFFSET function
 

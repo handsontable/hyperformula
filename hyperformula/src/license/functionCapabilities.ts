@@ -8,9 +8,10 @@
  * (lowercase) spelling — the doc writes them `fun:<family>.<A|B|C>` and declares all token names
  * case-insensitive.
  *
- * Transcribed 1:1 from section 6 of the internal packaging design document ("HF function groups
- * and packages"), so that a re-transcription is a reviewable diff against the doc's published
- * counts. The table below is the only thing production code reads it through.
+ * Transcribed 1:1 from the internal packaging design document ("HF function groups and
+ * packages"): each function sits in the group that the per-function `group` column of the doc's
+ * evidence spreadsheet gives it, so that a re-transcription is a reviewable diff against that
+ * column. The table below is the only thing production code reads it through.
  *
  * `fun:info.a` and `fun:lookup.a` name nothing but the two protected built-ins, `VERSION` and
  * `OFFSET` (see `FunctionRegistry._protectedPlugins`). The doc calls that a "technical
@@ -42,23 +43,25 @@ const FUNCTION_GROUPS: ReadonlyMap<string, readonly string[]> = new Map([
   ['fun:stat.b', ['AVERAGEIF', 'COUNTIF', 'STDEV.S']],
   ['fun:lookup.c', [
     'ADDRESS', 'CHOOSE', 'COLUMN', 'COLUMNS', 'FILTER', 'HLOOKUP', 'HSTACK', 'HYPERLINK', 'INDEX', 'MATCH',
-    'ROW', 'ROWS', 'SORT', 'TRANSPOSE', 'UNIQUE', 'VLOOKUP', 'VSTACK', 'XLOOKUP',
+    'ROW', 'ROWS', 'SORT', 'TRANSPOSE', 'UNIQUE', 'VLOOKUP', 'VSTACK', 'WRAPCOLS', 'WRAPROWS', 'XLOOKUP',
   ]],
   ['fun:math.c', [
     'ACOS', 'ASIN', 'ATAN', 'ATAN2', 'CEILING', 'COS', 'EVEN', 'EXP', 'FLOOR', 'INT', 'LN', 'MROUND', 'ODD',
     'PI', 'QUOTIENT', 'SEQUENCE', 'SIGN', 'SIN', 'SUBTOTAL', 'SUMPRODUCT', 'SUMSQ', 'SUMXMY2', 'TAN',
   ]],
   ['fun:stat.c', [
-    'AVERAGEA', 'COUNTA', 'COUNTBLANK', 'COUNTIFS', 'LARGE', 'MAXIFS', 'MEDIAN', 'MINIFS', 'PERCENTILE.INC',
-    'SMALL', 'STDEV.P', 'STDEVA', 'STDEVPA', 'VAR.P', 'VAR.S',
+    'AVERAGEA', 'AVERAGEIFS', 'COUNTA', 'COUNTBLANK', 'COUNTIFS', 'LARGE', 'MAXA', 'MAXIFS', 'MEDIAN', 'MINA',
+    'MINIFS', 'PERCENTILE.INC', 'RANK.EQ', 'SMALL', 'STDEV.P', 'STDEVA', 'STDEVPA', 'VAR.P', 'VAR.S',
   ]],
   ['fun:time.c', ['DAYS360', 'EDATE', 'NOW', 'TIME', 'YEARFRAC']],
-  ['fun:text.c', ['CHAR', 'CLEAN', 'CODE', 'FIND', 'PROPER', 'T', 'TEXTJOIN', 'UNICHAR']],
+  ['fun:text.c', ['CHAR', 'CLEAN', 'CODE', 'CONCAT', 'FIND', 'PROPER', 'T', 'TEXTJOIN', 'UNICHAR']],
   ['fun:info.c', [
     'ISBLANK', 'ISERR', 'ISERROR', 'ISEVEN', 'ISLOGICAL', 'ISNA', 'ISNUMBER', 'ISODD', 'ISTEXT', 'N', 'NA',
   ]],
   ['fun:logic.c', ['IFERROR', 'IFNA']],
-  ['fun:finance.c', ['FV', 'IPMT', 'IRR', 'NPV', 'PMT', 'PPMT', 'PV', 'RATE', 'SLN', 'XIRR', 'XNPV']],
+  ['fun:finance.c', [
+    'FV', 'IPMT', 'IRR', 'MDURATION', 'NPV', 'PMT', 'PPMT', 'PRICE', 'PV', 'RATE', 'SLN', 'XIRR', 'XNPV', 'YIELD',
+  ]],
   ['fun:engineer.c', ['DEC2HEX', 'HEX2DEC']],
   ['fun:array.c', ['ARRAYFORMULA', 'ARRAY_CONSTRAIN']],
 ])
@@ -75,12 +78,12 @@ const FUNCTION_GROUPS: ReadonlyMap<string, readonly string[]> = new Map([
  * gated at all, which is exactly the treatment a custom function should get.
  */
 const UNGROUPED_FUNCTIONS = [
-  'ACCRINT', 'ACCRINTM', 'ACOSH', 'ACOT', 'ACOTH', 'ARABIC', 'ASINH', 'ATANH', 'AVEDEV', 'AVERAGEIFS', 'BASE',
+  'ACCRINT', 'ACCRINTM', 'ACOSH', 'ACOT', 'ACOTH', 'ARABIC', 'ASINH', 'ATANH', 'AVEDEV', 'BASE',
   'BESSELI', 'BESSELJ', 'BESSELK',
   'BESSELY', 'BETA.DIST', 'BETA.INV', 'BIN2DEC', 'BIN2HEX', 'BIN2OCT', 'BINOM.DIST', 'BINOM.DIST.RANGE', 'BINOM.INV', 'BITAND',
   'BITLSHIFT', 'BITOR', 'BITRSHIFT', 'BITXOR', 'CEILING.MATH', 'CEILING.PRECISE', 'CHISQ.DIST',
   'CHISQ.DIST.RT', 'CHISQ.INV', 'CHISQ.INV.RT', 'CHISQ.TEST', 'CHOOSECOLS', 'CHOOSEROWS', 'COMBIN', 'COMBINA',
-  'COMPLEX', 'CONCAT', 'CONFIDENCE.NORM', 'CONFIDENCE.T', 'CORREL', 'COSH', 'COT', 'COTH', 'COUNTUNIQUE', 'COUPDAYBS',
+  'COMPLEX', 'CONFIDENCE.NORM', 'CONFIDENCE.T', 'CORREL', 'COSH', 'COT', 'COTH', 'COUNTUNIQUE', 'COUPDAYBS',
   'COUPDAYS', 'COUPDAYSNC', 'COUPNCD', 'COUPNUM', 'COUPPCD', 'COVARIANCE.P',
   'COVARIANCE.S', 'CSC', 'CSCH', 'CUMIPMT', 'CUMPRINC', 'DAVERAGE', 'DB', 'DCOUNT', 'DCOUNTA', 'DDB',
   'DEC2BIN', 'DEC2OCT', 'DECIMAL', 'DEGREES', 'DELTA', 'DEVSQ', 'DGET', 'DISC', 'DMAX', 'DMIN', 'DOLLARDE',
@@ -93,20 +96,20 @@ const UNGROUPED_FUNCTIONS = [
   'IMABS', 'IMAGINARY', 'IMARGUMENT', 'IMCONJUGATE', 'IMCOS', 'IMCOSH', 'IMCOT', 'IMCSC', 'IMCSCH', 'IMDIV',
   'IMEXP', 'IMLN', 'IMLOG10', 'IMLOG2', 'IMPOWER', 'IMPRODUCT', 'IMREAL', 'IMSEC', 'IMSECH', 'IMSIN',
   'IMSINH', 'IMSQRT', 'IMSUB', 'IMSUM', 'IMTAN', 'INTERCEPT', 'INTERVAL', 'INTRATE', 'ISBINARY', 'ISFORMULA',
-  'ISNONTEXT', 'ISPMT', 'ISREF', 'KURT', 'LCM', 'LINEST', 'LOG10', 'LOGEST', 'LOGNORM.DIST', 'LOGNORM.INV', 'LOOKUP', 'MAXA', 'MAXPOOL', 'MDURATION',
-  'MEDIANPOOL', 'MINA', 'MIRR', 'MMULT', 'MODE.MULT', 'MODE.SNGL', 'MULTINOMIAL', 'NEGBINOM.DIST', 'NETWORKDAYS.INTL', 'NOMINAL', 'NORM.DIST',
+  'ISNONTEXT', 'ISPMT', 'ISREF', 'KURT', 'LCM', 'LINEST', 'LOG10', 'LOGEST', 'LOGNORM.DIST', 'LOGNORM.INV', 'LOOKUP', 'MAXPOOL',
+  'MEDIANPOOL', 'MIRR', 'MMULT', 'MODE.MULT', 'MODE.SNGL', 'MULTINOMIAL', 'NEGBINOM.DIST', 'NETWORKDAYS.INTL', 'NOMINAL', 'NORM.DIST',
   'NORM.INV',
   'NORM.S.DIST', 'NORM.S.INV', 'NPER', 'OCT2BIN', 'OCT2DEC', 'OCT2HEX', 'ODDFPRICE', 'ODDFYIELD',
   'ODDLPRICE', 'ODDLYIELD', 'PDURATION',
   'PERCENTILE.EXC', 'PERCENTRANK.EXC', 'PERCENTRANK.INC', 'PERMUT', 'PERMUTATIONA',
-  'PHI', 'POISSON.DIST', 'PRICE', 'PRICEDISC', 'PRICEMAT', 'PROB', 'QUARTILE.EXC', 'QUARTILE.INC', 'RADIANS', 'RANK.AVG', 'RANK.EQ', 'RECEIVED',
+  'PHI', 'POISSON.DIST', 'PRICEDISC', 'PRICEMAT', 'PROB', 'QUARTILE.EXC', 'QUARTILE.INC', 'RADIANS', 'RANK.AVG', 'RECEIVED',
   'ROMAN',
   'RRI', 'RSQ', 'SEC', 'SECH',
   'SERIESSUM', 'SHEET', 'SHEETS', 'SINH', 'SKEW', 'SKEW.P', 'SLOPE', 'SORTBY', 'SPLIT', 'SQRTPI', 'STANDARDIZE',
   'STEYX', 'SUMX2MY2', 'SUMX2PY2', 'SYD', 'T.DIST', 'T.DIST.2T', 'T.DIST.RT', 'T.INV', 'T.INV.2T', 'T.TEST',
   'TAKE', 'TANH', 'TBILLEQ', 'TBILLPRICE', 'TBILLYIELD', 'TDIST', 'TEXTAFTER', 'TEXTBEFORE', 'TEXTSPLIT', 'TIMEVALUE',
-  'TREND', 'TRIMMEAN', 'TRIMRANGE', 'TYPE', 'UNICODE', 'VALUETOTEXT', 'VARA', 'VARPA', 'WEIBULL.DIST', 'WORKDAY.INTL',
-  'WRAPCOLS', 'WRAPROWS', 'XMATCH', 'YIELD', 'YIELDDISC', 'YIELDMAT', 'Z.TEST',
+  'TOCOL', 'TOROW', 'TREND', 'TRIMMEAN', 'TRIMRANGE', 'TYPE', 'UNICODE', 'VALUETOTEXT', 'VARA', 'VARPA', 'WEIBULL.DIST',
+  'WORKDAY.INTL', 'XMATCH', 'YIELDDISC', 'YIELDMAT', 'Z.TEST',
 ]
 
 /**
