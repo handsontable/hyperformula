@@ -120,7 +120,9 @@ as the textbox value. **Focus alone does not start an edit** (WCAG 3.2.1, On Foc
 Shift+Tab land on the placeholder and stop there. Enter, F2, a printable key, or a click
 activates the shared editor. All three keys are consumed: a printable key is passed on as
 `beginEdit(address, formula + key)`, so the editor opens on the cell formula with the
-character appended, also in adapters that mount the editor later. A click activates on `click`;
+character appended. An adapter can mount the editor later than `beginEdit`; keys typed on
+the idle view before that mount are buffered and appended to the seed `onInlineEditStart`
+passes. A click activates on `click`;
 the `mousedown` only calls `preventDefault`, so focus does not move first. `role="button"` was rejected: the cell is input-like, not
 button-like. A role-less named div was rejected: naming `role=generic` is ARIA-prohibited.
 While the overlay editor is mounted the placeholder drops to `tabindex="-1"` so Shift+Tab

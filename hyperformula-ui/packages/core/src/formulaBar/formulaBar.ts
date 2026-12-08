@@ -74,6 +74,7 @@ export class FormulaBar {
   private barInitiatedWithFocus = false;
   private pristineValue = "";
   private inlineMount: HTMLElement | null = null;
+  private pendingTyped = "";
   private readonly container: HTMLElement;
   private readonly addressBox: FormulaBarAddressBox;
   private readonly formulaCell: FormulaBarCell;
@@ -244,6 +245,12 @@ export class FormulaBar {
 
   private activateFromIdle(typed?: string): void {
     if (this.editing) {
+      if (this.inlineMount === null && typed !== undefined) {
+        this.pendingTyped += typed;
+
+        return;
+      }
+
       this.switchToBar();
 
       return;
@@ -297,6 +304,7 @@ export class FormulaBar {
       this.editing = false;
       this.barInitiated = false;
       this.barInitiatedWithFocus = false;
+      this.pendingTyped = "";
       this.adapter.cancel();
 
       return;
@@ -310,7 +318,8 @@ export class FormulaBar {
 
     this.editing = true;
     this.inlineMount = mount;
-    this.editor.setValue(seed);
+    this.editor.setValue(`${seed}${this.pendingTyped}`);
+    this.pendingTyped = "";
     this.editor.enterRefSelectionMode();
 
     if (this.barInitiated) {
@@ -367,6 +376,7 @@ export class FormulaBar {
     this.editing = false;
     this.barInitiated = false;
     this.inlineMount = null;
+    this.pendingTyped = "";
 
     const active = this.adapter.getActiveCell();
 

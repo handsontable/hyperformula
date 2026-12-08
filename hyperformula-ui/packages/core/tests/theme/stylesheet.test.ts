@@ -36,6 +36,10 @@ describe("package stylesheet", () => {
     expect(fnHelp["max-width"]).toBe("calc(100vw - 24px)");
   });
 
+  it("drops the viewport width cap when a popup is docked into a host", () => {
+    expect(declarations(".hfe-popup.hfe-popup--hosted")["max-width"]).toBe("none");
+  });
+
   it("leaves --hfe-error-font-family unset, so --hfe-font-family resolves where the error renders", () => {
     expect(declarations(":root")["--hfe-error-font-family"]).toBeUndefined();
   });

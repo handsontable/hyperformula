@@ -21,7 +21,7 @@ export class BottomViewportAnchoredStrategy implements PositionStrategy {
     const width = Math.min(popupRect.width, availableWidth);
     let left = anchor.direction === "rtl" ? anchor.left + anchor.width - width : anchor.left;
 
-    if (left + width > viewport.width) {
+    if (left + width > viewport.width - VIEWPORT_PADDING) {
       left = viewport.width - width - VIEWPORT_PADDING;
     }
 

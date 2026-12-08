@@ -1169,17 +1169,18 @@ describe("FormulaBar deferred inline-edit start", () => {
   function makeDeferredHarness() {
     const container = document.createElement("div");
     const mount = document.createElement("div");
+    const beginEdit = vi.fn(() => true);
     const { adapter, fireInlineStart } = makeBarAdapter({
       getActiveCell: activeCellAtOrigin,
       getCellFormula: () => "=BAR",
-      beginEdit: () => true,
+      beginEdit,
     });
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
     document.body.append(container, mount);
 
-    return { container, mount, adapter, fireInlineStart, editor, controller };
+    return { container, mount, adapter, beginEdit, fireInlineStart, editor, controller };
   }
 
   afterEach(() => {
@@ -1197,6 +1198,44 @@ describe("FormulaBar deferred inline-edit start", () => {
 
     expect(overlayEl(container).hidden).toBe(false);
     expect(document.activeElement).toBe(textarea);
+
+    controller.destroy();
+    editor.destroy();
+  });
+
+  it("keeps the keys typed on the idle bar before a deferred start arrives", () => {
+    const { container, mount, beginEdit, fireInlineStart, editor, controller } =
+      makeDeferredHarness();
+
+    placeholderEl(container).focus();
+    pressOnPlaceholder(container, "+");
+    pressOnPlaceholder(container, "1");
+    pressOnPlaceholder(container, "2");
+
+    expect(beginEdit).toHaveBeenCalledTimes(1);
+    expect(beginEdit).toHaveBeenCalledWith(expect.anything(), "=BAR+");
+
+    fireInlineStart(mount, "=BAR+");
+
+    expect(editor.getValue()).toBe("=BAR+12");
+
+    controller.destroy();
+    editor.destroy();
+  });
+
+  it("drops the buffered keys when a deferred bar-initiated start is cancelled", () => {
+    const { container, mount, fireInlineStart, editor, controller } = makeDeferredHarness();
+    const outside = document.createElement("button");
+
+    document.body.appendChild(outside);
+    placeholderEl(container).focus();
+    pressOnPlaceholder(container, "+");
+    pressOnPlaceholder(container, "1");
+    outside.focus();
+    fireInlineStart(mount, "=BAR+");
+    fireInlineStart(mount, "=BAR");
+
+    expect(editor.getValue()).toBe("=BAR");
 
     controller.destroy();
     editor.destroy();

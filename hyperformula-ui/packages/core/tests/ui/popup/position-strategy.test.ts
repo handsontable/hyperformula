@@ -95,6 +95,17 @@ describe("BottomViewportAnchoredStrategy", () => {
     expect(position.maxWidth).toBeUndefined();
   });
 
+  it("keeps the right-hand padding when a popup that fits the viewport would end inside it", () => {
+    const narrow = { width: 320, height: 800 };
+    const anchor = { left: 17, top: 200, height: 20, width: 0, direction: "ltr" as const };
+    const popupRect = { width: 296, height: 100 } as DOMRect;
+
+    const position = strategy.compute(anchor, popupRect, narrow);
+
+    expect(position.left).toBe(12);
+    expect(position.maxWidth).toBeUndefined();
+  });
+
   it("caps the width and keeps both edges inside a viewport narrower than the popup", () => {
     const narrow = { width: 300, height: 800 };
     const anchor = { left: 100, top: 200, height: 20, width: 0, direction: "ltr" as const };
