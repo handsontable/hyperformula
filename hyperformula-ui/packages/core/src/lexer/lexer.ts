@@ -291,9 +291,19 @@ export class Lexer {
         const pastLimits = matchReferenceText(text, afterSheet);
 
         if (pastLimits) {
-          const pastEnd = afterSheet + pastLimits.length;
-          const rangeEnd = text.charAt(pastEnd) === ":" ? matchCellText(text, pastEnd + 1) : null;
-          const end = rangeEnd ? pastEnd + 1 + rangeEnd.length : pastEnd;
+          let end = afterSheet + pastLimits.length;
+
+          while (text.charAt(end) === ":") {
+            const partSheet = matchSheetPrefix(text, end + 1, quotedSheetEnds);
+            const partStart = end + 1 + (partSheet?.length ?? 0);
+            const part = matchReferenceText(text, partStart);
+
+            if (!part) {
+              break;
+            }
+
+            end = partStart + part.length;
+          }
 
           tokens.push({ type: TokenType.IDENT, value: text.slice(pos, end), start, end });
           pos = end;

@@ -272,6 +272,15 @@ describe("FormulaEditor grid highlight recompute (HighlightController)", () => {
     typeInto(host, "=Sheet1!AAAA1:B2");
     expect(adapter.highlights).toEqual([]);
 
+    for (const formula of [
+      "=Sheet1!A40001:Sheet1!A1",
+      "=Sheet1!A40001:'My Sheet'!A1",
+      "=Sheet1!A40001:A:B",
+    ]) {
+      typeInto(host, formula);
+      expect(adapter.highlights).toEqual([]);
+    }
+
     destroy();
   });
 });
