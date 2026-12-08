@@ -1,3 +1,4 @@
+import { resolveEditStartKey } from "../adapter/keyboard";
 import { EventManager } from "../events";
 import { nToComments } from "../kernel/commentTransform";
 import { Lexer } from "../lexer";
@@ -17,8 +18,12 @@ export interface FormulaBarCellOptions {
   /** Function names used to color the idle formula view. */
   knownFunctions: ReadonlySet<string>;
 
-  /** Fires when the idle view is clicked to start a bar-initiated edit. */
-  onActivate: () => void;
+  /**
+   * Fires to start a bar-initiated edit: on a click on the idle view, or on Enter, F2 or a
+   * printable key while it has focus. Focus alone does not fire it. A printable key passes its
+   * character as `typed`.
+   */
+  onActivate: (typed?: string) => void;
 
   /**
    * Lexer separator overrides matching the engine's locale.
@@ -98,12 +103,23 @@ export class FormulaBarCell {
 
     const scope = this.events.createScope("formula-cell", { stopPropagation: true });
 
-    scope.listen(this.idleEl, "mousedown", (event: MouseEvent) => {
-      event.preventDefault();
-      options.onActivate();
-    });
-    scope.listen(this.idleEl, "focus", () => options.onActivate());
+    scope.listen(this.idleEl, "mousedown", (event: MouseEvent) => event.preventDefault());
+    scope.listen(this.idleEl, "click", () => options.onActivate());
+    scope.listen(this.idleEl, "keydown", (event: KeyboardEvent) =>
+      this.handleIdleKeyDown(event, options.onActivate),
+    );
     scope.activate();
+  }
+
+  private handleIdleKeyDown(event: KeyboardEvent, onActivate: (typed?: string) => void): void {
+    const intent = event.isComposing ? null : resolveEditStartKey(event);
+
+    if (!intent) {
+      return;
+    }
+
+    event.preventDefault();
+    onActivate(intent.seed);
   }
 
   /** The mount the shared editor `attachTo`'s while the edit is bar-hosted. */

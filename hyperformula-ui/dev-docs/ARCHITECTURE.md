@@ -49,9 +49,9 @@ reparents between two locations via `FormulaEditor.attachTo(mount)`:
   async-pending), `false` if it bailed (read-only, unmapped or not-rendered cell).
   `FormulaBar.activateFromIdle` rolls back its bar session only on `false`, so an adapter whose
   editor starts on a later tick (e.g. `ag-grid-react`'s deferred `startEditingCell`) must still
-  return `true` — otherwise the deferred inline-start lands on the wrong branch. When the
-  activation was focus-driven (idle cell focused) and the deferred `onInlineEditStart` arrives
-  after focus has already left the formula-cell region, `handleInlineEditStart` cancels the
+  return `true` — otherwise the deferred inline-start lands on the wrong branch. When focus
+  was inside the formula cell at activation (a key pressed on the focused idle cell) and the
+  deferred `onInlineEditStart` arrives after focus has already left the formula-cell region, `handleInlineEditStart` cancels the
   session (`adapter.cancel()`) instead of stealing focus back into the bar.
 - `selectFirstCell()` — controller calls this when `getActiveCell()` returns `null` (no
   selection); adapters that always have a selection may implement this as a no-op.
@@ -116,17 +116,20 @@ a capped bar shows the formula's first line, as the idle view did.
 Formula bar activation (a11y design decision, 2026-07, revised 2026-07): the idle formula
 cell is a focusable `role="textbox"` placeholder (`tabindex="0"`, `aria-label="Formula
 input"`, no `aria-readonly`) whose idle overlay is AT-visible, so the current formula reads
-as the textbox value. **Focusing the placeholder activates the shared editor** (Tab,
-Shift+Tab, or click — `mousedown` calls `preventDefault` and activates directly rather than
-relying on the resulting focus). `role="button"` was rejected: the cell is input-like, not
+as the textbox value. **Focus alone does not start an edit** (WCAG 3.2.1, On Focus): Tab and
+Shift+Tab land on the placeholder and stop there. Enter, F2, a printable key, or a click
+activates the shared editor. All three keys are consumed: a printable key is passed on as
+`beginEdit(address, formula + key)`, so the editor opens on the cell formula with the
+character appended. An adapter can mount the editor later than `beginEdit`; keys typed on
+the idle view before that mount are buffered and appended to the seed `onInlineEditStart`
+passes. A click activates on `click`;
+the `mousedown` only calls `preventDefault`, so focus does not move first. `role="button"` was rejected: the cell is input-like, not
 button-like. A role-less named div was rejected: naming `role=generic` is ARIA-prohibited.
 While the overlay editor is mounted the placeholder drops to `tabindex="-1"` so Shift+Tab
 from the textarea cannot land on it.
 
-An earlier hybrid design (bare focus inert, Enter/F2/Space/printable-key activation)
-rejected focus-activation on the grounds that Shift+Tab from the grid would re-enter editing
-and commit straight back — a backward-traversal loop. The fix is the **clean-editor tab
-slide**: while the editor is bar-hosted and its value equals the formula captured when the
+Once a bar edit is open, Tab and Shift+Tab out of it must not commit an edit the user never
+made. That is the **clean-editor tab slide**: while the editor is bar-hosted and its value equals the formula captured when the
 edit session started (`KeyboardController.isCleanBarHosted()`, backed by
 `HostToggleDelegate.isDirty`), Tab/Shift+Tab are not commit gestures. The captured pristine
 value is run through `FormulaEditor.normalizeFormula()` — the same `nToComments`/
@@ -570,8 +573,13 @@ All popup-style overlays share a common base class `BasePopup`
   `mouseout`/`focusout` listeners because the portal lives outside the attach container.
 - **ARIA wiring:** `SuggestionsPopup` assigns itself a unique listbox id plus per-option ids
   and reports `{expanded, listboxId, activeOptionId}` through
-  `SuggestionsHandlers.onAriaStateChange`; `PopupController.applySuggestionsAria` mirrors that
-  state onto the textarea as `aria-controls`/`aria-activedescendant` (the static
+  `SuggestionsHandlers.onAriaStateChange`. An option id is built from the listbox id, the
+  suggestion's kind and its escaped name (every character outside `[A-Za-z0-9]` becomes
+  `_<hex code point>_`; a repeated suggestion gets a `-2`, `-3` suffix), not from its list
+  position, so a refilter that puts a different suggestion first changes
+  `aria-activedescendant` and screen readers announce it. `PopupController.applySuggestionsAria`
+  mirrors that state onto the textarea as `aria-activedescendant`, and as `aria-controls` only
+  while the list is shown (the static
   `aria-autocomplete="list"` and the input id live in `RichInput`; the facade only forwards the
   callback). `FunctionHelpPopup` reports show/close via `onVisibilityChange` and
   `PopupController.applyFnHelpAria` links it with `aria-describedby`. Its root is a non-modal
@@ -579,7 +587,8 @@ All popup-style overlays share a common base class `BasePopup`
   descendants: the opt-in close button and the Learn-more link), carrying
   `aria-keyshortcuts="F6"` to advertise the focus-exit key (SC 2.1.2 requires advising the
   user of a non-standard exit). The scrollable body (`.hfe-fn-help__body`) gets
-  `tabindex="0"` whenever it has content, so clipped description text is
+  `tabindex="0"`, `role="region"` and `aria-labelledby` pointing at the signature row
+  (`<popup id>-signature`) whenever it has content, so clipped description text is
   keyboard-scrollable and `focusFirst()` always has a landing spot (SC 2.1.1) — it is the
   first focus stop, before Learn-more and the close button. F6/Shift+F6 from the editor
   move focus into it (`focusFnHelp`/`focusFnHelpBack` commands → `focusFirst()`; only a
@@ -588,8 +597,10 @@ All popup-style overlays share a common base class `BasePopup`
   implemented by the reusable
   `FocusTrap` primitive (`ui/focusTrap.ts`) — focusables are discovered by a generic selector
   (`button, a[href], input, …`) in DOM order, not a hardcoded element list, so new interactive
-  content joins the cycle automatically; inside, Tab/Shift+Tab wrap through them, and
-  F6/Shift+F6 return focus to the textarea via `onFocusReturn` without closing the popup
+  content joins the cycle automatically; inside, Tab/Shift+Tab move through them, and past
+  either end (Tab on the last, Shift+Tab on the first) return focus to the textarea via
+  `onFocusReturn` instead of wrapping (`FocusTrap`'s `wrap: false`). F6/Shift+F6 also return
+  focus to the textarea via `onFocusReturn` without closing the popup
   (`FocusTrap`'s `exitKeys` are `["F6"]` only — the key-name match ignores shift, so Shift+F6
   exits too). The popup's keydown listener `stopPropagation`s every key while the popup holds
   focus — deliberate: focus in the popup scopes intent to the popup, and a leaked arrow key
@@ -640,7 +651,9 @@ All popup-style overlays share a common base class `BasePopup`
   `focusTrap.ts` are unchanged by this toggle.
 - **Positioning:** `PositionStrategy` (`src/ui/popup/positionStrategy.ts`) —
   `BottomViewportAnchoredStrategy` (suggestions, fn-help) vs `EndViewportAnchoredStrategy`
-  (error). Anchor coords are always viewport-absolute (`getBoundingClientRect()`), never
+  (error). Both cap a popup wider than the viewport minus 12px padding per side with
+  `maxWidth` and clamp its left and right edges into the viewport; `.hfe-fn-help` also
+  carries `box-sizing: border-box; max-width: calc(100vw - 24px)`. Anchor coords are always viewport-absolute (`getBoundingClientRect()`), never
   page-absolute. Z-index is CSS-owned (`--hfe-z-index-popup`), not JS-managed.
 - **RTL/LTR (`direction` option):** construction-only, `FormulaEditorOptions.direction?:
   LayoutDirection` (`"ltr" | "rtl"`, default `"ltr"`). Layout mirrors; formula text stays LTR.
@@ -975,11 +988,15 @@ would need an explicit rebind.
 
 `BasePopup` routes every DOM listener through its own `EventManager`. Persistent listeners
 (root `mousedown`, close button) live on a `popup-static` scope bound once in the constructor.
+A press only calls `preventDefault`, which keeps focus in the editor; the close button and a
+suggestion row act on `click` (WCAG 2.5.2, Pointer Cancellation), and only when the root's
+`mousedown` started on that same button or row. A click with `detail === 0` (keyboard or
+assistive technology, no pointer press) acts too.
 Ephemeral per-render listeners (the function-help link) are registered via the protected
 `renderListen()` helper onto a `popup-render` scope that is recreated on each `open()` and
 disposed on `close()` — so listeners on cleared DOM are dropped every cycle with no
 accumulation. `SuggestionsPopup` pools its rows instead of re-rendering them, so it registers
-just two delegated `renderListen()` listeners (`mousedown`/`mousemove`) on the list element
+just three delegated `renderListen()` listeners (`mousedown`/`click`/`mousemove`) on the list element
 and dispatches to the row under the pointer. `ErrorPopup`'s host `mouseover`/`mouseout` listeners live on an `error-host` scope
 created in `attach()` and disposed in `detach()`. No popup uses inline `addEventListener`; the
 only direct `addEventListener` calls in the codebase are inside `EventScope` itself.
