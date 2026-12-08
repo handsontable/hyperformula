@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Added the `referenceLimits` option (`maxColumns`, `maxRows`) to `FormulaBarCell`, so its idle view colors only references within the sheet size. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
+
+### Fixed
+- Fixed the editor treating text past the sheet size, such as `=CONCATENATEA1`, or row 0, such as `=A0`, as a cell reference, which could hang the grid. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
+
 ## [0.3.8] - 2026-12-03
 
 ### Changed
