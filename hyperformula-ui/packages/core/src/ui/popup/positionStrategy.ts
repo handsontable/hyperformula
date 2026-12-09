@@ -17,22 +17,19 @@ function resolveLimit(viewport: Viewport, bounds?: BoundsRect): BoundsRect {
 
 export class BottomViewportAnchoredStrategy implements PositionStrategy {
   compute(anchor: AnchorRect, popupRect: DOMRect, viewport: Viewport): Position {
-    let left: number;
+    const availableWidth = Math.max(0, viewport.width - VIEWPORT_PADDING * 2);
+    const width = Math.min(popupRect.width, availableWidth);
+    let left = anchor.direction === "rtl" ? anchor.left + anchor.width - width : anchor.left;
 
-    if (anchor.direction === "rtl") {
-      left = anchor.left + anchor.width - popupRect.width;
-
-      if (left < 0) {
-        left = VIEWPORT_PADDING;
-      }
-    } else {
-      left = anchor.left;
-
-      if (left + popupRect.width > viewport.width) {
-        left = Math.max(0, viewport.width - popupRect.width - VIEWPORT_PADDING);
-      }
+    if (left + width > viewport.width - VIEWPORT_PADDING) {
+      left = viewport.width - width - VIEWPORT_PADDING;
     }
 
+    if (left < 0) {
+      left = VIEWPORT_PADDING;
+    }
+
+    const widthCap = width < popupRect.width ? { maxWidth: width } : {};
     const spaceBelow = Math.max(
       0,
       viewport.height - (anchor.top + anchor.height) - VIEWPORT_PADDING,
@@ -40,18 +37,18 @@ export class BottomViewportAnchoredStrategy implements PositionStrategy {
     const spaceAbove = Math.max(0, anchor.top - VIEWPORT_PADDING);
 
     if (popupRect.height <= spaceBelow) {
-      return { left, top: anchor.top + anchor.height };
+      return { left, top: anchor.top + anchor.height, ...widthCap };
     }
 
     if (popupRect.height <= spaceAbove) {
-      return { left, top: anchor.top - popupRect.height };
+      return { left, top: anchor.top - popupRect.height, ...widthCap };
     }
 
     if (spaceBelow >= spaceAbove) {
-      return { left, top: anchor.top + anchor.height, maxHeight: spaceBelow };
+      return { left, top: anchor.top + anchor.height, maxHeight: spaceBelow, ...widthCap };
     }
 
-    return { left, top: VIEWPORT_PADDING, maxHeight: spaceAbove };
+    return { left, top: VIEWPORT_PADDING, maxHeight: spaceAbove, ...widthCap };
   }
 }
 

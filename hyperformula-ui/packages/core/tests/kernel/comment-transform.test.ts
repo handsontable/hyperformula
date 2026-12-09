@@ -184,3 +184,33 @@ describe("locale-aware separators", () => {
     expect(nToComments(commentsToN(src, PL_SEPARATORS), PL_SEPARATORS)).toBe(src);
   });
 });
+
+describe("comment transforms with reference limits", () => {
+  const separators = {
+    decimalSeparator: ".",
+    argSeparator: ",",
+    arrayColumnSeparator: ",",
+    arrayRowSeparator: ";",
+  };
+
+  it("converts a comment after a reference within raised limits", () => {
+    expect(
+      commentsToN("=A50000 // note", { ...separators, maxColumns: 18_278, maxRows: 40_000 }),
+    ).toBe("=A50000 // note");
+    expect(
+      commentsToN("=A50000 // note", { ...separators, maxColumns: 18_278, maxRows: 100_000 }),
+    ).toBe('=A50000 + N("note")');
+    expect(
+      nToComments('=A50000 + N("note")', { ...separators, maxColumns: 18_278, maxRows: 100_000 }),
+    ).toBe("=A50000 // note");
+  });
+
+  it("does not convert a comment after a reference past lowered limits", () => {
+    expect(
+      commentsToN("=CW1 // note", { ...separators, maxColumns: 18_278, maxRows: 40_000 }),
+    ).toBe('=CW1 + N("note")');
+    expect(commentsToN("=CW1 // note", { ...separators, maxColumns: 100, maxRows: 40_000 })).toBe(
+      "=CW1 // note",
+    );
+  });
+});

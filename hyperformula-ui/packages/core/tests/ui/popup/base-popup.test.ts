@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CN } from "../../../src/theme/classNames";
 import { BasePopup } from "../../../src/ui/popup/basePopup";
-import { sel } from "../../helpers";
+import { clickElement, sel } from "../../helpers";
 
 class TestPopup extends BasePopup {
   protected createRoot(): HTMLElement {
@@ -252,7 +252,7 @@ describe("BasePopup", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
     expect(popup.isVisible()).toBe(false);
     popup.destroy();
   });
@@ -267,8 +267,80 @@ describe("BasePopup", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
     expect(clicked).toBe(1);
+    popup.destroy();
+  });
+
+  it("keeps the popup open while the close button is only pressed", () => {
+    const popup = new TestPopup({ showClose: true });
+    popup.open({ left: 0, top: 0, height: 20, width: 0, direction: "ltr" });
+    const btn = document.body.querySelector<HTMLButtonElement>(sel(CN.popupClose));
+
+    if (!btn) {
+      throw new Error("expected close button");
+    }
+
+    const mouseDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+
+    btn.dispatchEvent(mouseDown);
+
+    expect(mouseDown.defaultPrevented).toBe(true);
+    expect(popup.isVisible()).toBe(true);
+    popup.destroy();
+  });
+
+  it("keeps the popup open when a press on the close button is released elsewhere", () => {
+    let closed = 0;
+    const popup = new TestPopup({ showClose: true, onExplicitClose: () => closed++ });
+    popup.open({ left: 0, top: 0, height: 20, width: 0, direction: "ltr" });
+    const btn = document.body.querySelector<HTMLButtonElement>(sel(CN.popupClose));
+
+    if (!btn) {
+      throw new Error("expected close button");
+    }
+
+    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+
+    expect(popup.isVisible()).toBe(true);
+    expect(closed).toBe(0);
+    popup.destroy();
+  });
+
+  it("keeps the popup open when a press elsewhere in the popup is released on the close button", () => {
+    let closed = 0;
+    const popup = new TestPopup({ showClose: true, onExplicitClose: () => closed++ });
+    popup.open({ left: 0, top: 0, height: 20, width: 0, direction: "ltr" });
+    const btn = document.body.querySelector<HTMLButtonElement>(sel(CN.popupClose));
+    const popupRoot = btn?.parentElement;
+
+    if (!btn || !popupRoot) {
+      throw new Error("expected close button inside the popup root");
+    }
+
+    popupRoot.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    btn.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+
+    expect(popup.isVisible()).toBe(true);
+    expect(closed).toBe(0);
+    popup.destroy();
+  });
+
+  it("closes on a click that carries no pointer press, as keyboard and assistive tech send", () => {
+    let closed = 0;
+    const popup = new TestPopup({ showClose: true, onExplicitClose: () => closed++ });
+    popup.open({ left: 0, top: 0, height: 20, width: 0, direction: "ltr" });
+    const btn = document.body.querySelector<HTMLButtonElement>(sel(CN.popupClose));
+
+    if (!btn) {
+      throw new Error("expected close button");
+    }
+
+    btn.click();
+
+    expect(popup.isVisible()).toBe(false);
+    expect(closed).toBe(1);
     popup.destroy();
   });
 
@@ -360,6 +432,24 @@ describe("BasePopup", () => {
       expect(rootEl?.style.left).toBe("");
       expect(rootEl?.style.top).toBe("");
       expect(rootEl?.style.maxHeight).toBe("");
+      popup.destroy();
+      host.remove();
+    });
+
+    it("attachToHost clears a width cap the floating position set", () => {
+      const host = makeHost();
+      const popup = new TestPopup({
+        strategy: { compute: () => ({ left: 12, top: 0, maxWidth: 296 }) },
+      });
+
+      popup.open(anchor);
+      expect(host.ownerDocument.querySelector<HTMLElement>(".test-popup")?.style.maxWidth).toBe(
+        "296px",
+      );
+
+      popup.attachToHost(host);
+
+      expect(host.querySelector<HTMLElement>(".test-popup")?.style.maxWidth).toBe("");
       popup.destroy();
       host.remove();
     });
