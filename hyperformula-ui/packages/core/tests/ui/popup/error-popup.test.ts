@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CN } from "../../../src/theme/classNames";
-import { cellErrorMessage, setCellError } from "../../../src/ui/popup/cellError";
+import { cellErrorDetails, cellErrorMessage, setCellError } from "../../../src/ui/popup/cellError";
 import { ErrorPopup } from "../../../src/ui/popup/errorPopup";
 import { PopupContext } from "../../../src/ui/popup/popupContext";
 import { clickElement, sel } from "../../helpers";
@@ -24,6 +24,34 @@ describe("cellErrorMessage", () => {
 
   it("falls back to #<type> when no value string is given", () => {
     expect(cellErrorMessage({ type: "NAME" })).toBe("#NAME");
+  });
+});
+
+describe("cellErrorDetails", () => {
+  it("returns null for non-error values", () => {
+    expect(cellErrorDetails(42)).toBe(null);
+    expect(cellErrorDetails("#NAME?")).toBe(null);
+    expect(cellErrorDetails(null)).toBe(null);
+  });
+
+  it("gives the error code as the title and the message as the description", () => {
+    expect(
+      cellErrorDetails({
+        type: "NAME",
+        value: "#NAME?",
+        message: "Function name FOO not recognized.",
+      }),
+    ).toEqual({ title: "#NAME?", description: "Function name FOO not recognized." });
+  });
+
+  it("gives no description when the error has no message", () => {
+    expect(cellErrorDetails({ type: "DIV_BY_ZERO", value: "#DIV/0!" })).toEqual({
+      title: "#DIV/0!",
+    });
+  });
+
+  it("falls back to #<type> when no value string is given", () => {
+    expect(cellErrorDetails({ type: "NAME" })).toEqual({ title: "#NAME" });
   });
 });
 

@@ -1,8 +1,26 @@
 import { CN } from "../../theme/classNames";
+import type { CellErrorDetails } from "./types";
 
 const MAX_DESCRIPTION_LENGTH = 120;
 const ERROR_CODE_SEPARATOR = " — ";
 const BARE_ERROR_CODE = /^#\S+$/;
+
+/**
+ * Reads an engine error value into its code (`title`, for example `#NAME?`) and its message
+ * (`description`, left out when the engine gives none), or `null` when `value` is not an error.
+ *
+ * @category Popups
+ */
+export function cellErrorDetails(value: unknown): CellErrorDetails | null {
+  if (typeof value !== "object" || value === null || !("type" in value)) {
+    return null;
+  }
+
+  const errorValue = value as { value?: string; type?: string; message?: string };
+  const title = errorValue.value || `#${errorValue.type ?? "ERROR"}`;
+
+  return errorValue.message ? { title, description: errorValue.message } : { title };
+}
 
 /**
  * Extracts a display message from an engine error value (`#CODE — message`), or `null` when
@@ -11,14 +29,15 @@ const BARE_ERROR_CODE = /^#\S+$/;
  * @category Popups
  */
 export function cellErrorMessage(value: unknown): string | null {
-  if (typeof value === "object" && value !== null && "type" in (value as object)) {
-    const errorValue = value as { value?: string; type?: string; message?: string };
-    const code = errorValue.value || `#${errorValue.type ?? "ERROR"}`;
+  const details = cellErrorDetails(value);
 
-    return errorValue.message ? `${code} — ${errorValue.message}` : code;
+  if (!details) {
+    return null;
   }
 
-  return null;
+  return details.description === undefined
+    ? details.title
+    : `${details.title}${ERROR_CODE_SEPARATOR}${details.description}`;
 }
 
 /**
