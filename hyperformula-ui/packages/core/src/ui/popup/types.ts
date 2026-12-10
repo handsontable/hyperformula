@@ -156,3 +156,36 @@ export interface PopupsOptions {
   fnHelp?: FunctionHelpOptions & PopupHostOption;
   error?: ErrorOptions;
 }
+
+/**
+ * A formula error read for display: the error code as the title, and the engine's message.
+ *
+ * @category Popups
+ */
+export interface CellErrorDetails {
+  /** The error code, for example `#NAME?`. */
+  title: string;
+
+  /** The engine's message, for example `Function name FOO not recognized.`; left out when the engine gives none. */
+  description?: string;
+}
+
+/**
+ * What the `onCellErrorChange` option of `FormulaBuilder` receives when a cell's error changes.
+ *
+ * @category Popups
+ */
+export interface CellErrorChange {
+  /** The cell element passed to `markCell()`. */
+  cell: HTMLElement;
+
+  /** The cell's new error, or `null` once it has none. */
+  error: CellErrorDetails | null;
+}
+
+/**
+ * Called with each change of a cell's formula error.
+ *
+ * @category Popups
+ */
+export type CellErrorChangeListener = (change: CellErrorChange) => void;

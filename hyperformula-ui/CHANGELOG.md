@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added the `onCellErrorChange` option to `FormulaBuilder`, so a grid can show formula errors in its own popup. With it set, Formula Builder shows no error popup and passes each change of a cell's error to the listener: the cell element, and the error as `{ title, description }`, for example `{ title: "#NAME?", description: "Function name FOO not recognized." }`, or `null` once the error is gone. Without it, nothing changes. Also added `cellErrorDetails()`, which reads an error value into the same `{ title, description }`.
 - Added the `referenceLimits` option (`maxColumns`, `maxRows`) to `FormulaBarCell`, so its idle view colors only references within the sheet size. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
 
 ### Fixed

@@ -396,6 +396,154 @@ describe("FormulaBuilder", () => {
     });
   });
 
+  describe("onCellErrorChange", () => {
+    const nameError = {
+      type: "NAME",
+      value: "#NAME?",
+      message: "Function name FOO not recognized.",
+    };
+    let hostRoot: HTMLDivElement;
+    let hostBuilder: FormulaBuilder;
+    let listener: ReturnType<typeof vi.fn>;
+
+    function mutationsDelivered(): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve));
+    }
+
+    function popupIsShown(): boolean {
+      const popups = document.body.querySelectorAll<HTMLElement>(sel(CN.errorPopup));
+
+      return Array.from(popups).some((popup) => !popup.hidden);
+    }
+
+    beforeEach(() => {
+      hostRoot = document.createElement("div");
+      document.body.appendChild(hostRoot);
+      listener = vi.fn();
+      hostBuilder = new FormulaBuilder({ rootEl: hostRoot, onCellErrorChange: listener });
+    });
+
+    afterEach(() => {
+      hostBuilder.destroy();
+    });
+
+    it("passes a new error to the listener with the code as the title", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+
+      hostBuilder.markCell(cell, nameError);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith({
+        cell,
+        error: { title: "#NAME?", description: "Function name FOO not recognized." },
+      });
+    });
+
+    it("passes an error with no message as a title only", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+
+      hostBuilder.markCell(cell, { type: "DIV_BY_ZERO", value: "#DIV/0!" });
+
+      expect(listener).toHaveBeenCalledWith({ cell, error: { title: "#DIV/0!" } });
+    });
+
+    it("passes null once the cell's error is cleared", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+      hostBuilder.markCell(cell, nameError);
+      listener.mockClear();
+
+      hostBuilder.markCell(cell, 4);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith({ cell, error: null });
+    });
+
+    it("passes the new error when the cell's error changes", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+      hostBuilder.markCell(cell, nameError);
+      listener.mockClear();
+
+      hostBuilder.markCell(cell, {
+        type: "REF",
+        value: "#REF!",
+        message: "Cell reference out of range.",
+      });
+
+      expect(listener).toHaveBeenCalledWith({
+        cell,
+        error: { title: "#REF!", description: "Cell reference out of range." },
+      });
+    });
+
+    it("stays silent when a repaint leaves the error unchanged", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+      hostBuilder.markCell(cell, nameError);
+      listener.mockClear();
+
+      hostBuilder.markCell(cell, nameError);
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("stays silent for a cell that never had an error", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+
+      hostBuilder.markCell(cell, 42);
+
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it("shows no error popup on hover or focus of an error cell", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+      hostBuilder.markCell(cell, nameError);
+
+      cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(popupIsShown()).toBe(false);
+    });
+
+    it("leaves the cell's description to the host", async () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+
+      hostBuilder.markCell(cell, nameError);
+      await mutationsDelivered();
+
+      expect(cell.getAttribute("aria-describedby")).toBeNull();
+    });
+
+    it("still marks the cell so the host can style it", () => {
+      const cell = document.createElement("td");
+      hostRoot.appendChild(cell);
+
+      hostBuilder.markCell(cell, nameError);
+
+      expect(cell.classList.contains(CN.cellError)).toBe(true);
+      expect(cell.dataset.hfeError).toBe("#NAME? — Function name FOO not recognized.");
+      expect(cell.getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("keeps the builder's own popup and description without the option", async () => {
+      const cell = document.createElement("td");
+      rootEl.appendChild(cell);
+
+      builder.markCell(cell, nameError);
+      await mutationsDelivered();
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(popupIsShown()).toBe(true);
+      expect(cell.getAttribute("aria-describedby")).not.toBeNull();
+    });
+  });
+
   describe("destroy", () => {
     it("removes the popup portal from the document", () => {
       const portal = document.querySelector(sel(CN.popupPortal)) as HTMLElement;

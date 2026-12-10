@@ -11,11 +11,11 @@ import { injectStyles, releaseStyles, type StyleRoot } from "./theme/injectStyle
 import { isShadowRoot } from "./ui/dom";
 import { LiveRegion } from "./ui/liveRegion";
 import { resolvePhrases } from "./ui/phrases";
-import { cellErrorMessage, setCellError } from "./ui/popup/cellError";
+import { cellErrorDetails, cellErrorMessage, setCellError } from "./ui/popup/cellError";
 import { ErrorPopup } from "./ui/popup/errorPopup";
 import { PopupContext } from "./ui/popup/popupContext";
 import { withSharedClose } from "./ui/popup/popupsOptions";
-import type { LayoutDirection, PopupsOptions } from "./ui/popup/types";
+import type { CellErrorChangeListener, LayoutDirection, PopupsOptions } from "./ui/popup/types";
 import type { IconsOptions } from "./ui/types";
 
 const reportedMissingContainers = new Set<string>();
@@ -84,13 +84,24 @@ export interface FormulaBuilderOptions
    * @defaultValue `rootDocument.body`
    */
   portalParent?: HTMLElement | ShadowRoot;
+
+  /**
+   * Hands formula errors to the host grid instead of showing them. When set, the builder shows
+   * no error popup and adds no `aria-describedby` description to error cells; the host shows
+   * the error and describes the cell. {@link FormulaBuilder.markCell} still marks the cell, and
+   * calls this listener each time the error of a cell element changes: with the new error, or
+   * with `null` once the cell has none. A repaint that leaves the error unchanged calls nothing.
+   *
+   * @defaultValue `undefined`: the builder shows its own error popup
+   */
+  onCellErrorChange?: CellErrorChangeListener;
 }
 
 /**
  * Master class wiring the formula-editing experience onto one grid instance: owns the popup
- * context, the error popup, and the single shared `FormulaEditor`, and optionally hosts a
- * `FormulaBar`. Errors render host-side only — adapters call {@link FormulaBuilder.markCell}
- * from their own renderers.
+ * context, the error popup (unless `onCellErrorChange` hands errors to the host), and the
+ * single shared `FormulaEditor`, and optionally hosts a `FormulaBar`. Errors render host-side
+ * only — adapters call {@link FormulaBuilder.markCell} from their own renderers.
  *
  * @category Builder
  * @example
@@ -106,7 +117,8 @@ export interface FormulaBuilderOptions
  */
 export class FormulaBuilder {
   private readonly popupCtx: PopupContext;
-  private readonly errorPopup: ErrorPopup;
+  private readonly errorPopup: ErrorPopup | null;
+  private readonly onCellErrorChange: CellErrorChangeListener | undefined;
   private readonly liveRegion: LiveRegion;
   private readonly formulaEditor: FormulaEditor;
   private readonly detachedMount: HTMLElement;
@@ -198,13 +210,17 @@ export class FormulaBuilder {
     const fnHelpOptions = withSharedClose(popups?.showClose, fnHelpOwn);
     const errorOptions = withSharedClose(popups?.showClose, popups?.error);
 
-    this.errorPopup = new ErrorPopup({
-      container: this.popupCtx.portal,
-      ...(errorOptions !== undefined && { options: errorOptions }),
-      ...(direction !== undefined && { direction }),
-      ...(icons !== undefined && { icons }),
-      phrases: resolvePhrases(options.phrases),
-    });
+    this.onCellErrorChange = options.onCellErrorChange;
+    this.errorPopup =
+      this.onCellErrorChange === undefined
+        ? new ErrorPopup({
+            container: this.popupCtx.portal,
+            ...(errorOptions !== undefined && { options: errorOptions }),
+            ...(direction !== undefined && { direction }),
+            ...(icons !== undefined && { icons }),
+            phrases: resolvePhrases(options.phrases),
+          })
+        : null;
 
     this.detachedMount = rootDocument.createElement("div");
 
@@ -224,7 +240,7 @@ export class FormulaBuilder {
       ...(options.phrases !== undefined && { phrases: options.phrases }),
     });
 
-    this.errorPopup.attach(rootEl);
+    this.errorPopup?.attach(rootEl);
 
     const subsScope = this.events.createScope("subscriptions");
 
@@ -457,13 +473,19 @@ export class FormulaBuilder {
 
   /**
    * Marks or clears a cell's error state from its computed `value`. Called by adapters inside
-   * host-specific renderers — the host renders the error, core never does.
+   * host-specific renderers — the host renders the error, core never does. With the
+   * `onCellErrorChange` option, a changed error is passed to that listener.
    */
   markCell(cellEl: HTMLElement, value: unknown): void {
     const previousMessage = cellEl.dataset.hfeError;
+    const message = cellErrorMessage(value);
 
-    setCellError(cellEl, cellErrorMessage(value));
-    this.errorPopup.syncCell(cellEl, previousMessage);
+    setCellError(cellEl, message);
+    this.errorPopup?.syncCell(cellEl, previousMessage);
+
+    if (this.onCellErrorChange !== undefined && (message ?? undefined) !== previousMessage) {
+      this.onCellErrorChange({ cell: cellEl, error: cellErrorDetails(value) });
+    }
   }
 
   /** The single shared editor instance this builder owns. */
@@ -494,7 +516,7 @@ export class FormulaBuilder {
       () => this.events.disposeAll(),
       () => this.formulaBar?.destroy(),
       () => this.formulaEditor.destroy(),
-      () => this.errorPopup.destroy(),
+      () => this.errorPopup?.destroy(),
       () => this.liveRegion.destroy(),
       () => this.popupCtx.destroy(),
       () => {
