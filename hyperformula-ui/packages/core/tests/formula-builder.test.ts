@@ -483,17 +483,16 @@ describe("FormulaBuilder", () => {
     });
 
     it("keeps the error popup and the description when true", async () => {
-      const shownRoot = document.createElement("div");
-      document.body.appendChild(shownRoot);
-      const shownBuilder = new FormulaBuilder({ rootEl: shownRoot, showErrorPopup: true });
-      const cell = addErrorCell(shownRoot, shownBuilder);
+      hostBuilder.destroy();
+      hostBuilder = new FormulaBuilder({ rootEl: hostRoot, showErrorPopup: true });
+
+      const cell = addErrorCell(hostRoot, hostBuilder);
 
       await mutationsDelivered();
       cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
 
       expect(popupIsShown()).toBe(true);
       expect(cell.getAttribute("aria-describedby")).not.toBeNull();
-      shownBuilder.destroy();
     });
   });
 
