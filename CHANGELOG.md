@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added `TEXTBEFORE` and `TEXTAFTER`, which return the text before or after a delimiter, and `TEXTSPLIT`, which splits text into rows and columns. `TEXTSPLIT` spills only when every argument but `pad_with` is a constant, because result dimensions are determined before evaluation. [#1792](https://github.com/handsontable/hyperformula/pull/1792)
 - Added the `SORTBY`, `XMATCH` and `LOOKUP` functions. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
 - Added the `TOROW` and `TOCOL` dynamic-array functions. [#1828](https://github.com/handsontable/hyperformula/pull/1828)
+- Added the `INDIRECT` function. [#1260](https://github.com/handsontable/hyperformula/issues/1260)
 
 ### Fixed
 
@@ -28,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed percentage scaling in `TEXT`: `TEXT(0.0123,"0.00%")` now returns `1.23%` instead of `0.01%`. Quoted or escaped percent signs remain literal. Remove manual multiplication by 100 used to work around the previous behavior. [#1776](https://github.com/handsontable/hyperformula/pull/1776)
 - Fixed formulas failing after `moveCells`, or `cut` followed by `paste`, moved a range onto exactly the cells another formula's range reads: a later edit threw an error or left a stale value. [#1954](https://github.com/handsontable/hyperformula/pull/1954)
 - Fixed `moveCells`, and `cut` followed by `paste`, throwing an error after moving cells that include an empty one to another sheet, which also left nothing to undo. [#1951](https://github.com/handsontable/hyperformula/pull/1951)
+- Fixed the `ROW` and `COLUMN` functions returning a `#VALUE!` error for a named range and a `#N/A` error for a named cell, and throwing an error for a named whole column, and the `ROWS` and `COLUMNS` functions counting only the rows or columns that hold data for a named whole column or row. They now return what the same range typed into the formula returns (e.g. `=ROW(myRange)`, where `myRange` refers to `Sheet1!$B$2:$C$3`, now returns `2` instead of a `#VALUE!` error). [#1843](https://github.com/handsontable/hyperformula/pull/1843)
 
 ## [4.0.0] - 2026-12-02
 

@@ -32,12 +32,23 @@ import {formatNumber} from './Unparser'
 import {ColumnAddress} from './ColumnAddress'
 import {RowAddress} from './RowAddress'
 
-export interface ParsingResult {
+/**
+ * What the parser found about the functions a formula calls.
+ */
+export interface FunctionCallFlags {
+  hasVolatileFunction: boolean,
+  hasStructuralChangeFunction: boolean,
+  /**
+   * True if the formula calls a function that finds the cells it reads while it runs, such as INDIRECT, so the formula
+   * may have runtime dependencies.
+   */
+  mayReadCellsAtRuntime: boolean,
+}
+
+export interface ParsingResult extends FunctionCallFlags {
   ast: Ast,
   errors: ParsingError[],
   dependencies: RelativeDependency[],
-  hasVolatileFunction: boolean,
-  hasStructuralChangeFunction: boolean,
 }
 
 /**
@@ -84,6 +95,7 @@ export class ParserWithCaching {
         errors,
         hasVolatileFunction: false,
         hasStructuralChangeFunction: false,
+        mayReadCellsAtRuntime: false,
         dependencies: []
       }
     }
@@ -98,17 +110,17 @@ export class ParserWithCaching {
       const parsingResult = this.formulaParser.parseFromTokens(processedTokens, formulaAddress)
 
       if (parsingResult.errors.length > 0) {
-        return {...parsingResult, hasVolatileFunction: false, hasStructuralChangeFunction: false, dependencies: []}
+        return {...parsingResult, hasVolatileFunction: false, hasStructuralChangeFunction: false, mayReadCellsAtRuntime: false, dependencies: []}
       } else {
         cacheResult = this.cache.set(hash, parsingResult.ast)
       }
     }
 
-    const {ast, hasVolatileFunction, hasStructuralChangeFunction } = cacheResult
+    const {ast, hasVolatileFunction, hasStructuralChangeFunction, mayReadCellsAtRuntime } = cacheResult
     const astWithNoReversedRanges = this.convertReversedRangesToRegularRanges(ast)
     const dependencies = collectDependencies(astWithNoReversedRanges, this.functionRegistry)
 
-    return {ast: astWithNoReversedRanges, errors: [], hasVolatileFunction, hasStructuralChangeFunction, dependencies }
+    return {ast: astWithNoReversedRanges, errors: [], hasVolatileFunction, hasStructuralChangeFunction, mayReadCellsAtRuntime, dependencies }
   }
 
   private convertReversedRangesToRegularRanges(ast: Ast): Ast {
@@ -217,8 +229,8 @@ export class ParserWithCaching {
   public fetchCachedResultForAst(ast: Ast): ParsingResult {
     const hash = this.computeHashFromAst(ast)
     const cacheResult = this.cache.get(hash) ?? this.cache.set(hash, ast)
-    const {ast: cachedAst, hasVolatileFunction, hasStructuralChangeFunction, relativeDependencies} = cacheResult
-    return {ast: cachedAst, errors: [], hasVolatileFunction, hasStructuralChangeFunction, dependencies: relativeDependencies}
+    const {ast: cachedAst, hasVolatileFunction, hasStructuralChangeFunction, mayReadCellsAtRuntime, relativeDependencies} = cacheResult
+    return {ast: cachedAst, errors: [], hasVolatileFunction, hasStructuralChangeFunction, mayReadCellsAtRuntime, dependencies: relativeDependencies}
   }
 
   public computeHashFromTokens(tokens: IToken[], baseAddress: SimpleCellAddress): string {
