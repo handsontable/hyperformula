@@ -75,7 +75,7 @@ Pass the raw args, the state, `this.metadata('ID')`, and a plain implementation 
 | `repeatLastArgs` | The function is variadic — how many trailing arguments repeat |
 | `expandRanges` | Range arguments should be inlined into scalar arguments |
 | `isVolatile` | It must recalculate every time (`RAND`, `NOW`) |
-| `isDependentOnSheetStructureChange` | It must recalculate when rows or columns are added or removed |
+| `isDependentOnSheetStructureChange` | It must recalculate when rows or columns are added or removed, or cells are moved |
 | `doesNotNeedArgumentsToBeComputed` | Reference and range arguments create no dependency |
 | `vectorizationForbidden` | It returns an array, or is otherwise special |
 | `enableArrayArithmeticForArguments` | Array arithmetic mode should apply to its arguments and nested expressions |
