@@ -9,9 +9,11 @@ import {CellError, ErrorType, SimpleCellAddress} from '../../Cell'
 import {Config} from '../../Config'
 import {DateTimeHelper} from '../../DateTimeHelper'
 import {DependencyGraph} from '../../DependencyGraph'
+import {FormulaVertex} from '../../DependencyGraph/FormulaVertex'
 import {ErrorMessage} from '../../error-message'
 import {SearchStrategy} from '../../Lookup/SearchStrategy'
 import {Maybe} from '../../Maybe'
+import {isReferenceExpression} from '../../NamedExpressions'
 import {Ast, AstNodeType, ProcedureAst} from '../../parser'
 import {Serialization} from '../../Serialization'
 import {
@@ -99,6 +101,8 @@ export interface FunctionMetadata {
    * Engine.
    *
    * If set to `true`, the function treats reference or range arguments as arguments that don't create dependency.
+   * A named expression creates a dependency on its definition only, and a named expression that is a reference is
+   * read as that reference.
    *
    * Other arguments are properly evaluated.
    */
@@ -611,13 +615,20 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
       arg = arg.expression
     }
 
+    let baseAddress = state.formulaAddress
+    const namedReference = this.namedReferenceArgument(arg, state)
+    if (namedReference !== undefined) {
+      arg = namedReference.ast
+      baseAddress = namedReference.address
+    }
+
     let cellReference: Maybe<SimpleCellAddress>
 
     if (arg.type === AstNodeType.CELL_REFERENCE) {
-      cellReference = arg.reference.toSimpleCellAddress(state.formulaAddress)
+      cellReference = arg.reference.toSimpleCellAddress(baseAddress)
     } else if (arg.type === AstNodeType.CELL_RANGE || arg.type === AstNodeType.COLUMN_RANGE || arg.type === AstNodeType.ROW_RANGE) {
       try {
-        cellReference = AbsoluteCellRange.fromAst(arg, state.formulaAddress).start
+        cellReference = AbsoluteCellRange.fromAst(arg, baseAddress).start
       } catch (e) {
         return new CellError(ErrorType.REF, ErrorMessage.CellRefExpected)
       }
@@ -628,6 +639,34 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     }
 
     return this.runFunction(args, state, metadata, nonReferenceCallback)
+  }
+
+  /**
+   * Returns the formula of a named expression that is a reference (a cell, a range, whole columns or rows), and the
+   * address it is read from, or undefined for any other argument. A function with `doesNotNeedArgumentsToBeComputed`
+   * reads such a name as the reference written in the formula, without its value: the formula depends on the name's
+   * definition only (`InternalNamedExpression.definitionAddress`), so the value may not be computed yet.
+   */
+  protected namedReferenceArgument(arg: Ast, state: InterpreterState): Maybe<{ ast: Ast, address: SimpleCellAddress }> {
+    if (arg.type !== AstNodeType.NAMED_EXPRESSION) {
+      return undefined
+    }
+    const namedExpression = this.dependencyGraph.namedExpressions.nearestNamedExpression(arg.expressionName, state.formulaAddress.sheet)
+    if (namedExpression === undefined) {
+      return undefined
+    }
+    const vertex = this.dependencyGraph.addressMapping.getCell(namedExpression.address)
+    if (!(vertex instanceof FormulaVertex)) {
+      return undefined
+    }
+    let ast = vertex.getFormula(this.dependencyGraph.lazilyTransformingAstService)
+    if (!isReferenceExpression(ast)) {
+      return undefined
+    }
+    while (ast.type === AstNodeType.PARENTHESIS) {
+      ast = ast.expression
+    }
+    return { ast, address: vertex.getAddress(this.dependencyGraph.lazilyTransformingAstService) }
   }
 
   protected metadata(name: string): FunctionMetadata {

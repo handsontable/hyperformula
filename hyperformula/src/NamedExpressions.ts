@@ -30,6 +30,15 @@ export class InternalNamedExpression {
   ) {
   }
 
+  /**
+   * The address of the vertex that stands for the named expression's definition, in the row of its value's vertex at
+   * `address`. A formula that uses the name only as a reference, as `ROW(name)` does, depends on this vertex, which
+   * depends on the value only when the name is not a reference.
+   */
+  public get definitionAddress(): SimpleCellAddress {
+    return simpleCellAddress(NamedExpressions.SHEET_FOR_DEFINITIONS, this.address.col, this.address.row)
+  }
+
   public normalizeExpressionName(): string {
     return this.displayName.toLowerCase()
   }
@@ -125,6 +134,11 @@ class WorksheetStore {
 
 export class NamedExpressions {
   public static SHEET_FOR_WORKBOOK_EXPRESSIONS = -1
+  /**
+   * Holds the vertices of the named expressions' definitions (`InternalNamedExpression.definitionAddress`), apart from
+   * their values, so that a value which spills cannot cover them.
+   */
+  public static SHEET_FOR_DEFINITIONS = -2
   private nextNamedExpressionRow: number = 0
   private readonly workbookStore: WorkbookStore = new WorkbookStore()
   private readonly worksheetStores: Map<number, WorksheetStore> = new Map()
@@ -294,6 +308,22 @@ export class NamedExpressions {
   private nextAddress() {
     return simpleCellAddress(NamedExpressions.SHEET_FOR_WORKBOOK_EXPRESSIONS, 0, this.nextNamedExpressionRow++)
   }
+}
+
+/**
+ * Returns true if a named expression's formula is a reference: a cell, a range, or whole columns or rows, possibly
+ * in parentheses.
+ *
+ * @param {Ast} ast - the named expression's formula
+ */
+export const isReferenceExpression = (ast: Ast): boolean => {
+  while (ast.type === AstNodeType.PARENTHESIS) {
+    ast = ast.expression
+  }
+  return ast.type === AstNodeType.CELL_REFERENCE
+    || ast.type === AstNodeType.CELL_RANGE
+    || ast.type === AstNodeType.COLUMN_RANGE
+    || ast.type === AstNodeType.ROW_RANGE
 }
 
 export const doesContainRelativeReferences = (ast: Ast): boolean => {
