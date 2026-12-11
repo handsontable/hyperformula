@@ -14,8 +14,6 @@ export {
 export { orderSuggestionItems, SuggestionsPopup } from "./suggestionsPopup";
 export type {
   AnchorRect,
-  CellErrorChange,
-  CellErrorChangeListener,
   CellErrorDetails,
   ErrorOptions,
   FunctionHelpOptions,

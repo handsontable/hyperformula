@@ -770,13 +770,13 @@ Relevant file: `packages/core/src/kernel/commentTransform.ts`
 master class) owns the error popup lifecycle: it creates `PopupContext` and `ErrorPopup`
 internally and attaches hover listeners to the grid root element.
 
-A host that shows formula errors in its own popup passes `onCellErrorChange`. The builder then
-creates no `ErrorPopup` (so no hover or focus popup and no `aria-describedby` description on
-error cells), and `markCell()` calls the listener with `{ cell, error }` each time the error of
-a cell element changes: `error` is `cellErrorDetails(value)` (`{ title, description? }`, the
-code as the title), or `null` once the cell has none. The comparison is per element, on the
-`data-hfe-error` text, so a host that recycles cell elements gets the change of whatever cell
-the element shows next. `markCell()` still writes the mark, the class, and `aria-invalid`.
+A host that shows formula errors in its own popup passes `showErrorPopup: false`. The builder
+then creates no `ErrorPopup`: no hover or focus popup, and no hidden description node linked
+from error cells through `aria-describedby`. The host owns both, and reads an error on demand
+with `cellErrorDetails(value)` (`{ title, description? }`: the code as the title, the full
+engine message as the description, absent when the engine gives none). `markCell()` still
+writes `data-hfe-error`, the error class, and `aria-invalid`. `popups.error` has no effect
+while the popup is off.
 
 Cell error marking — calling `builder.markCell(cellEl, value)` — is done by adapters
 inside their host-specific renderers, because each host renders cells differently:

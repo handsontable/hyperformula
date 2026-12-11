@@ -85,8 +85,6 @@ export { indexToColLetters } from "./lexer";
 export type { StyleInjector, StyleRoot } from "./theme";
 export { CN, createStyleInjector } from "./theme";
 export type {
-  CellErrorChange,
-  CellErrorChangeListener,
   CellErrorDetails,
   CellRect,
   CellRun,
