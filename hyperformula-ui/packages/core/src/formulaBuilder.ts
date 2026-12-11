@@ -84,13 +84,25 @@ export interface FormulaBuilderOptions
    * @defaultValue `rootDocument.body`
    */
   portalParent?: HTMLElement | ShadowRoot;
+
+  /**
+   * Shows the builder's error popup on hover or focus of an error cell, and links each error
+   * cell to a hidden description of its error through `aria-describedby`. Set `false` when the
+   * host grid shows formula errors itself: the host then owns the popup and the cell's
+   * accessible description, and can read an error with `cellErrorDetails()`.
+   * {@link FormulaBuilder.markCell} still writes the error mark, class, and `aria-invalid`.
+   * While `false`, `popups.error` has no effect.
+   *
+   * @defaultValue `true`
+   */
+  showErrorPopup?: boolean;
 }
 
 /**
  * Master class wiring the formula-editing experience onto one grid instance: owns the popup
- * context, the error popup, and the single shared `FormulaEditor`, and optionally hosts a
- * `FormulaBar`. Errors render host-side only — adapters call {@link FormulaBuilder.markCell}
- * from their own renderers.
+ * context, the error popup (unless `showErrorPopup` is `false`), and the
+ * single shared `FormulaEditor`, and optionally hosts a `FormulaBar`. Errors render host-side
+ * only — adapters call {@link FormulaBuilder.markCell} from their own renderers.
  *
  * @category Builder
  * @example
@@ -106,7 +118,7 @@ export interface FormulaBuilderOptions
  */
 export class FormulaBuilder {
   private readonly popupCtx: PopupContext;
-  private readonly errorPopup: ErrorPopup;
+  private readonly errorPopup: ErrorPopup | null;
   private readonly liveRegion: LiveRegion;
   private readonly formulaEditor: FormulaEditor;
   private readonly detachedMount: HTMLElement;
@@ -198,13 +210,16 @@ export class FormulaBuilder {
     const fnHelpOptions = withSharedClose(popups?.showClose, fnHelpOwn);
     const errorOptions = withSharedClose(popups?.showClose, popups?.error);
 
-    this.errorPopup = new ErrorPopup({
-      container: this.popupCtx.portal,
-      ...(errorOptions !== undefined && { options: errorOptions }),
-      ...(direction !== undefined && { direction }),
-      ...(icons !== undefined && { icons }),
-      phrases: resolvePhrases(options.phrases),
-    });
+    this.errorPopup =
+      options.showErrorPopup === false
+        ? null
+        : new ErrorPopup({
+            container: this.popupCtx.portal,
+            ...(errorOptions !== undefined && { options: errorOptions }),
+            ...(direction !== undefined && { direction }),
+            ...(icons !== undefined && { icons }),
+            phrases: resolvePhrases(options.phrases),
+          });
 
     this.detachedMount = rootDocument.createElement("div");
 
@@ -224,7 +239,7 @@ export class FormulaBuilder {
       ...(options.phrases !== undefined && { phrases: options.phrases }),
     });
 
-    this.errorPopup.attach(rootEl);
+    this.errorPopup?.attach(rootEl);
 
     const subsScope = this.events.createScope("subscriptions");
 
@@ -463,7 +478,7 @@ export class FormulaBuilder {
     const previousMessage = cellEl.dataset.hfeError;
 
     setCellError(cellEl, cellErrorMessage(value));
-    this.errorPopup.syncCell(cellEl, previousMessage);
+    this.errorPopup?.syncCell(cellEl, previousMessage);
   }
 
   /** The single shared editor instance this builder owns. */
@@ -494,7 +509,7 @@ export class FormulaBuilder {
       () => this.events.disposeAll(),
       () => this.formulaBar?.destroy(),
       () => this.formulaEditor.destroy(),
-      () => this.errorPopup.destroy(),
+      () => this.errorPopup?.destroy(),
       () => this.liveRegion.destroy(),
       () => this.popupCtx.destroy(),
       () => {

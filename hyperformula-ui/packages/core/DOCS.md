@@ -11,7 +11,7 @@ An editor-only example lives in [`hyperformula-ui/demo/js/basic/`](https://githu
 
 ### `FormulaBuilder`
 
-Master class wiring the formula-editing experience onto one grid instance: owns the popup context, the error popup, and the single shared `FormulaEditor`, and optionally hosts a `FormulaBar`.
+Master class wiring the formula-editing experience onto one grid instance: owns the popup context, the error popup (unless `showErrorPopup` is `false`), and the single shared `FormulaEditor`, and optionally hosts a `FormulaBar`.
 
 ```ts
 const builder = new FormulaBuilder({
@@ -61,7 +61,7 @@ const builder = new FormulaBuilder({ rootEl: gridRoot, adapter, formulaBarContai
 
 | Export | Kind | Summary |
 |---|---|---|
-| `FormulaBuilder` ★ | class | Master class wiring the formula-editing experience onto one grid instance: owns the popup context, the error popup, and the single shared `FormulaEditor`, and optionally hosts a `FormulaBar`. |
+| `FormulaBuilder` ★ | class | Master class wiring the formula-editing experience onto one grid instance: owns the popup context, the error popup (unless `showErrorPopup` is `false`), and the single shared `FormulaEditor`, and optionally hosts a `FormulaBar`. |
 | `FormulaBuilderOptions` | interface | Options for `FormulaBuilder`; editor behavior options are inherited from `FormulaEditorOptions`. |
 
 ## Editor
@@ -176,6 +176,8 @@ const builder = new FormulaBuilder({ rootEl: gridRoot, adapter, formulaBarContai
 
 | Export | Kind | Summary |
 |---|---|---|
+| `cellErrorDetails` | function | Reads an engine error value into its code (`title`, for example `#NAME?`) and its message (`description`, left out when the engine gives none), or `null` when `value` is not an error. |
+| `CellErrorDetails` | interface | A formula error read for display: the error code as the title, and the engine's message. |
 | `cellErrorMessage` | function | Extracts a display message from an engine error value (`#CODE — message`), or `null` when `value` is not an error. |
 | `ErrorOptions` | interface | Error popup options. |
 | `FunctionHelpOptions` | interface | Function-help popup options. |

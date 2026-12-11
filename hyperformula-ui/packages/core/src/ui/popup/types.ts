@@ -156,3 +156,19 @@ export interface PopupsOptions {
   fnHelp?: FunctionHelpOptions & PopupHostOption;
   error?: ErrorOptions;
 }
+
+/**
+ * A formula error read for display: the error code as the title, and the engine's message.
+ *
+ * @category Popups
+ */
+export interface CellErrorDetails {
+  /** The error code, for example `#NAME?`. */
+  title: string;
+
+  /**
+   * The engine's full message, for example `Function name FOO not recognized.`; left out when
+   * the engine gives none, as for a bare `#DIV/0!`.
+   */
+  description?: string;
+}

@@ -20,6 +20,7 @@ export {
 export { LiveRegion } from "./liveRegion";
 export { DEFAULT_PHRASES } from "./phrases";
 export type {
+  CellErrorDetails,
   ErrorOptions,
   ErrorPopupOptions,
   FunctionHelpOptions,
@@ -34,6 +35,7 @@ export type {
   SuggestionsOptions,
 } from "./popup";
 export {
+  cellErrorDetails,
   cellErrorMessage,
   ErrorPopup,
   FunctionHelpPopup,

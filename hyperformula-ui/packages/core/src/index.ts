@@ -85,6 +85,7 @@ export { indexToColLetters } from "./lexer";
 export type { StyleInjector, StyleRoot } from "./theme";
 export { CN, createStyleInjector } from "./theme";
 export type {
+  CellErrorDetails,
   CellRect,
   CellRun,
   ErrorOptions,
@@ -104,6 +105,7 @@ export type {
   SuggestionsOptions,
 } from "./ui";
 export {
+  cellErrorDetails,
   cellErrorMessage,
   classifyCellLayer,
   DEFAULT_PHRASES,
