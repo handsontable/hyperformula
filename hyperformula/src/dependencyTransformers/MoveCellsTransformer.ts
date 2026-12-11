@@ -3,7 +3,7 @@
  * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
-import {AbsoluteCellRange} from '../AbsoluteCellRange'
+import {AbsoluteCellRange, AbsoluteColumnRange, AbsoluteRowRange} from '../AbsoluteCellRange'
 import {ErrorType, simpleCellAddress, SimpleCellAddress} from '../Cell'
 import {Ast, CellAddress} from '../parser'
 import {ColumnAddress} from '../parser/ColumnAddress'
@@ -66,11 +66,27 @@ export class MoveCellsTransformer extends Transformer {
     if (dependencyAddress instanceof CellAddress) {
       const absoluteDependencyAddress = dependencyAddress.toSimpleCellAddress(formulaAddress)
       if (sourceRange.addressInRange(absoluteDependencyAddress)) { // If dependency is internal, move only absolute dimensions
-        return dependencyAddress.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T
+        return this.toTargetSheetIfNamed(dependencyAddress.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T)
       }
     }
 
-    return dependencyAddress.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T
+    return this.toSourceSheetIfUnnamed(dependencyAddress.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T)
+  }
+
+  /**
+   * For a reference to cells that move with the formula: a sheet name in it becomes the target sheet's, as the cells
+   * are there now. A reference without a sheet name already means the formula's new sheet.
+   */
+  private toTargetSheetIfNamed<T extends CellAddress | RowAddress | ColumnAddress>(address: T): T {
+    return address.sheet === undefined ? address : address.withSheet(this.toSheet) as T
+  }
+
+  /**
+   * For a reference to cells that stay: when the formula moves to another sheet, a reference without a sheet name gets
+   * the source sheet's name, so that it still reads the same cells.
+   */
+  private toSourceSheetIfUnnamed<T extends CellAddress | RowAddress | ColumnAddress>(address: T): T {
+    return address.sheet === undefined && this.toSheet !== this.sourceRange.sheet ? address.withSheet(this.sourceRange.sheet) as T : address
   }
 
   private transformRange<T extends CellAddress | RowAddress | ColumnAddress>(start: T, end: T, formulaAddress: SimpleCellAddress): [T, T] {
@@ -82,17 +98,43 @@ export class MoveCellsTransformer extends Transformer {
 
       if (sourceRange.addressInRange(absoluteStart) && sourceRange.addressInRange(absoluteEnd)) {
         return [
-          start.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T,
-          end.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T
+          this.toTargetSheetIfNamed(start.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T),
+          this.toTargetSheetIfNamed(end.shiftAbsoluteDimensions(this.toRight, this.toBottom) as T)
         ]
       }
     }
 
-    return [
-      start.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T,
-      end.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T
-    ]
+    const newStart = start.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T
+    const newEnd = end.shiftRelativeDimensions(-this.toRight, -this.toBottom) as T
+
+    if (this.isMovedRowOrColumnRange(start, end, formulaAddress)) {
+      return [this.toTargetSheetIfNamed(newStart), this.toTargetSheetIfNamed(newEnd)]
+    }
+
+    return [this.toSourceSheetIfUnnamed(newStart), this.toSourceSheetIfUnnamed(newEnd)]
   }
+
+  /**
+   * Whether the dependency graph moves a row or column range to the target sheet with the formula: a row range when
+   * whole rows that contain it move, a column range when whole columns that contain it move.
+   */
+  private isMovedRowOrColumnRange(start: CellAddress | RowAddress | ColumnAddress, end: CellAddress | RowAddress | ColumnAddress, formulaAddress: SimpleCellAddress): boolean {
+    if (start instanceof CellAddress || end instanceof CellAddress) {
+      return false
+    }
+    return movesWholeRowOrColumn(this.sourceRange, start, formulaAddress) && movesWholeRowOrColumn(this.sourceRange, end, formulaAddress)
+  }
+}
+
+/**
+ * Whether moving the source range moves a whole row or column with it: a row only when whole rows move, a column only
+ * when whole columns move.
+ */
+function movesWholeRowOrColumn(sourceRange: AbsoluteCellRange, address: RowAddress | ColumnAddress, formulaAddress: SimpleCellAddress): boolean {
+  if (address instanceof RowAddress) {
+    return sourceRange instanceof AbsoluteRowRange && sourceRange.rowInRange(address.toSimpleRowAddress(formulaAddress))
+  }
+  return sourceRange instanceof AbsoluteColumnRange && sourceRange.columnInRange(address.toSimpleColumnAddress(formulaAddress))
 }
 
 export class DependentFormulaTransformer extends Transformer {
@@ -119,7 +161,9 @@ export class DependentFormulaTransformer extends Transformer {
 
   protected transformCellAddress<T extends CellAddress | RowAddress | ColumnAddress>(dependencyAddress: T, formulaAddress: SimpleCellAddress): T | false {
     if (this.shouldMove(dependencyAddress, formulaAddress)) {
-      return dependencyAddress.moved(this.toSheet, this.toRight, this.toBottom) as T
+      const moved = dependencyAddress.moved(this.toSheet, this.toRight, this.toBottom) as T
+      // A reference without a sheet name means the formula's own sheet: it names the target sheet if the cells left it.
+      return moved.sheet === undefined && this.toSheet !== formulaAddress.sheet ? moved.withSheet(this.toSheet) as T : moved
     }
     return false
   }
@@ -139,11 +183,8 @@ export class DependentFormulaTransformer extends Transformer {
   private shouldMove(dependencyAddress: CellAddress | RowAddress | ColumnAddress, formulaAddress: SimpleCellAddress): boolean {
     if (dependencyAddress instanceof CellAddress) {
       return this.sourceRange.addressInRange(dependencyAddress.toSimpleCellAddress(formulaAddress))
-    } else if (dependencyAddress instanceof RowAddress) {
-      return this.sourceRange.rowInRange(dependencyAddress.toSimpleRowAddress(formulaAddress)) && !this.sourceRange.isFinite()
-    } else {
-      return this.sourceRange.columnInRange(dependencyAddress.toSimpleColumnAddress(formulaAddress)) && !this.sourceRange.isFinite()
     }
+    return movesWholeRowOrColumn(this.sourceRange, dependencyAddress, formulaAddress)
   }
 
   private transformRange<T extends CellAddress | RowAddress | ColumnAddress>(start: T, end: T, formulaAddress: SimpleCellAddress): [T, T] | false {
