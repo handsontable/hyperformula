@@ -20,8 +20,6 @@ export {
 export { LiveRegion } from "./liveRegion";
 export { DEFAULT_PHRASES } from "./phrases";
 export type {
-  CellErrorChange,
-  CellErrorChangeListener,
   CellErrorDetails,
   ErrorOptions,
   ErrorPopupOptions,
