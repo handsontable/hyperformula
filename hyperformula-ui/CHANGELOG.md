@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Fixed the editor treating text past the sheet size, such as `=CONCATENATEA1`, or row 0, such as `=A0`, as a cell reference, which could hang the grid. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
+- Fixed the function suggestions not opening for letters typed in front of other text, as in `=SU|(A1)` or `=SU|+A1`. Accepting a function before an existing `(` now inserts only its name. A caret inside a name, as in `=S|UM`, no longer opens the list. [#1932](https://github.com/handsontable/hyperformula/pull/1932)
 
 ## [0.3.8] - 2026-12-03
 
@@ -28,9 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the function help, which has a fixed width of 320px, running past the edge of a narrower viewport. It now shrinks to fit. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 - Fixed the formula bar losing the keys typed after the first one when the grid opens its editor with a delay. Typing `+12` quickly now gives `=SUM(A1)+12` instead of `=SUM(A1)+`. [#1949](https://github.com/handsontable/hyperformula/pull/1949)
 - Fixed screen readers not reading a formula error after its error popup closed, and reading the error code twice and the full engine message while it was open. An error cell's `aria-describedby` now always lists a hidden node with the first sentence of the message, for example `Function name FOO not recognized.`, and the cell no longer gets `aria-errormessage`. [#1914](https://github.com/handsontable/hyperformula/pull/1914)
-
-### Fixed
-- Fixed the function suggestions not opening for letters typed in front of other text, as in `=SU|(A1)` or `=SU|+A1`. Accepting a function before an existing `(` now inserts only its name. A caret inside a name, as in `=S|UM`, no longer opens the list. [#1932](https://github.com/handsontable/hyperformula/pull/1932)
 
 ## [0.3.7] - 2026-11-23
 
