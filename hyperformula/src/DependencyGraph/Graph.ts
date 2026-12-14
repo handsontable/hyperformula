@@ -340,10 +340,6 @@ export class Graph<Node extends GraphNode> {
     }
 
     this.changingWithStructureNodeIds.push(id)
-
-    if (this.changingWithStructureNodesAreDirty) {
-      this.markNodeAsDirty(node)
-    }
   }
 
   /**
