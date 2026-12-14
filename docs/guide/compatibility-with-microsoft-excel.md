@@ -24,7 +24,7 @@ Still, with the right configuration, you can achieve nearly full compatibility.
 
 ### Excel function coverage
 
-HyperFormula implements **350 out of 515 Excel functions** (68% coverage), as of version 3.1.0 and Excel 2024. This means that **165 Excel functions** (32%) are not yet available in HyperFormula.
+HyperFormula implements **433 out of 515 Excel functions** (84% coverage), as of version 4.0.0 and Excel 2024. This means that **82 Excel functions** (16%) are not yet available in HyperFormula.
 
 Additionally, HyperFormula includes some functions that are not part of Excel's standard function set, bringing the total number of available functions to **{{ $page.functionsCount }}**.
 
@@ -167,7 +167,7 @@ Options related to date and time formats:
 
 ### `TEXT` function formats
 
-Excel's `TEXT` function supports a wide range of date, time, and number formats. The built-in number formatter handles digit placeholders (`#`, `0`), thousands grouping (`#,##0`), and positive/negative/zero sections (`0.00;(0.00);0.0`). Two nuances apply:
+Excel's `TEXT` function supports a wide range of date, time, and number formats. The built-in number formatter handles digit placeholders (`#`, `0`), thousands grouping (`#,##0`), percentages (`0.00%`), and positive/negative/zero sections (`0.00;(0.00);0.0`). Each `%` in the section chosen for the value multiplies it by 100 before rounding, so `=TEXT(0.0123, "0.00%")` returns `1.23%`; a quoted (`"%"`) or escaped (`\%`) percent sign is text. Two nuances apply:
 
 - Separators come from the instance config, not the runtime locale, as Excel takes them from the workbook locale. `TEXT` reads the mask with [`decimalSeparator`](../api/interfaces/configparams.md#decimalseparator) as the decimal point and [`thousandSeparator`](../api/interfaces/configparams.md#thousandseparator) as the grouping character, and writes the same characters in the result. With `decimalSeparator: ','`, `thousandSeparator: ' '` and `functionArgSeparator: ';'`, `=TEXT(1234,5; "# ##0,00")` returns `1 234,50`. When `thousandSeparator` is empty, as by default, `,` is the grouping character if the decimal point is `.`, so `=TEXT(1234.5, "#,##0.00")` returns `1,234.50`, as in Excel with the en-US locale. With `decimalSeparator: ','` and an empty `thousandSeparator`, no character groups: `,` is the decimal point. A `.` or `,` in a mask that is neither separator is text.
 - The built-in formatter does not implement every Excel number format; [Known limitations](known-limitations.md#text-function) lists the ones it does not support. For those, and for locale-aware currency formats, supply [`stringifyDateTime()`](../api/interfaces/configparams.md#stringifydatetime) (for dates and durations) and [`stringifyCurrency()`](../api/interfaces/configparams.md#stringifycurrency) (for currency). See [Currency handling](currency-handling.md) for an `Intl.NumberFormat`-based example.
