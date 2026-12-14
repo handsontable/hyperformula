@@ -331,8 +331,7 @@ export class MatrixPlugin extends FunctionPlugin implements FunctionPluginTypech
     if (ast.args.length !== 1) {
       return ArraySize.error()
     }
-    const argument = ast.args[0]
-    const dimension = argument.type === AstNodeType.STRING ? this.textLiteralAsNumber(argument.value) : this.signedNumberLiteral(argument)
+    const dimension = this.signedNumberLiteral(ast.args[0], (text) => this.textLiteralAsNumber(text))
     if (dimension === undefined) {
       return ArraySize.scalar()
     }

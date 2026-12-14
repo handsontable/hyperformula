@@ -339,21 +339,28 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
 
   /**
    * Reads a number written directly in a formula, with an optional sign and any parentheses around it, such as `3`,
-   * `+3`, `-3` or `(3)`. A function whose result size depends on an argument uses it to predict that size before the
-   * formula is evaluated.
+   * `+3`, `-3` or `(3)`, and, when `textAsNumber` is given, a text literal in the same places, such as `"3"` or
+   * `+("3")`. A function whose result size depends on an argument uses it to predict that size before the formula is
+   * evaluated.
    *
    * @param node - an argument of a function call
-   * @returns the number, or undefined when the argument is anything else and its value is known only after evaluation
+   * @param textAsNumber - reads a text literal as a number, or returns undefined when the text is not a number;
+   * without it, text is not read
+   * @returns the number, or undefined when the argument is anything else and its value is known only after evaluation,
+   * or when `textAsNumber` does not read its text as a number
    */
-  protected signedNumberLiteral(node: Ast): Maybe<number> {
+  protected signedNumberLiteral(node: Ast, textAsNumber?: (text: string) => Maybe<number>): Maybe<number> {
     if (node.type === AstNodeType.PARENTHESIS) {
-      return this.signedNumberLiteral(node.expression)
+      return this.signedNumberLiteral(node.expression, textAsNumber)
     }
     if (node.type === AstNodeType.NUMBER) {
       return node.value
     }
+    if (node.type === AstNodeType.STRING && textAsNumber !== undefined) {
+      return textAsNumber(node.value)
+    }
     if (node.type === AstNodeType.PLUS_UNARY_OP || node.type === AstNodeType.MINUS_UNARY_OP) {
-      const operand = this.signedNumberLiteral(node.value)
+      const operand = this.signedNumberLiteral(node.value, textAsNumber)
       if (operand === undefined) {
         return undefined
       }
