@@ -53,7 +53,7 @@ export interface SuggestionItem {
 }
 
 /**
- * ARIA combobox state the suggestions popup reports so the host input can mirror it.
+ * Listbox state the suggestions popup reports so the host input can point at it.
  *
  * @category Popups
  */

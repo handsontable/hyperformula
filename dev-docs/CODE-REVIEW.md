@@ -85,7 +85,7 @@ Each line names the page that owns the rules and when it applies. Where reviews 
 
 - [ ] Every claim in the description is true — "matches Excel", "no performance impact", "all tests pass", every listed test exists — and every "cannot", "known gap" or "known limitation" has a real technical reason. Under-selling is an error too.
 - [ ] The implementation matches the spec item by item: each table row, each numbered decision.
-- [ ] The description's compatibility section matches reality, and no test locks in a divergence from Excel.
+- [ ] The description's compatibility section matches reality, and no test locks in an undocumented divergence from Excel.
 - [ ] For a non-trivial behaviour change, I ran it — checked out the branch, or at least evaluated the key formulas — instead of only reading the diff.
 - [ ] For a bug fix, I reverted the fix and saw its test fail.
 - [ ] Every line the coverage report marks as uncovered in the patch has a test or a stated reason.
@@ -101,6 +101,11 @@ Each line names the page that owns the rules and when it applies. Where reviews 
 - [ ] The spec, changelog entry, documentation, translations, tests and description are consistent with the final code.
 - [ ] Every accepted trade-off and every accepted risk is written down — in the review, and in JSDoc where it matters for the code. No silent open threads.
 - [ ] I would co-own this pull request — see [Approval means co-ownership](#principles).
+
+### Recurring errors no page names
+
+- [ ] **A change to one sibling reaches all of them.** A guard, fix, `@category` tag or guide section added to one of several siblings (related functions, the undo entries, the `stringify*` callbacks in `ConfigParams`, guides built on one pattern) is added to the others, or the description says why not. [Consistency](../hyperformula/dev-docs/EXCEL-COMPATIBILITY.md#consistency) covers what related functions return; this covers their code and docs.
+- [ ] **Links and anchors in changed docs resolve.** Nothing in the docs build checks them yet. When a check does, remove this line (see [Fix the tooling](#principles)).
 
 ## Reporting findings
 
