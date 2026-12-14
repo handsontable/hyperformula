@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** Changed `Phrases` to require `errorTypeDescription`, which describes an error without a message by its type, e.g. `Invalid reference.` for `#REF!`. A host passing a complete `Phrases` must add it, e.g. by spreading `DEFAULT_PHRASES`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
+
 ### Added
 - Added the `referenceLimits` option (`maxColumns`, `maxRows`) to `FormulaBarCell`, so its idle view colors only references within the sheet size. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
-- Added the required `errorTypeDescription` member to `Phrases`, which describes an error without a message by its type, e.g. `Invalid reference.` for `#REF!`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
 
 ### Fixed
 - Fixed the editor treating text past the sheet size, such as `=CONCATENATEA1`, or row 0, such as `=A0`, as a cell reference, which could hang the grid. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
