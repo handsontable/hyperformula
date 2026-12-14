@@ -1,11 +1,23 @@
 import { EventManager, type EventScope } from "../../events/eventManager";
 import type { DomEventOptions } from "../../events/types";
 import { CN } from "../../theme/classNames";
-import { clear, createEl, createIcon, viewOf } from "../dom";
+import { clear, createEl, createIcon, isNode, viewOf } from "../dom";
 import { DEFAULT_PHRASES } from "../phrases";
 import type { IconsOptions, Phrases } from "../types";
 import { BottomViewportAnchoredStrategy } from "./positionStrategy";
 import type { AnchorRect, BoundsRect, PositionStrategy, Viewport } from "./types";
+
+export function isActivationOf(
+  element: Element,
+  pressTarget: EventTarget | null,
+  event: MouseEvent,
+): boolean {
+  if (event.detail === 0) {
+    return true;
+  }
+
+  return isNode(pressTarget) && element.contains(pressTarget);
+}
 
 interface BasePopupOptions {
   strategy?: PositionStrategy;
@@ -26,6 +38,7 @@ export abstract class BasePopup {
   private readonly closeButton: HTMLButtonElement | null;
   private readonly staticScope: EventScope;
   private renderScope: EventScope | null = null;
+  private pressTarget: EventTarget | null = null;
   private attachedToHost = false;
   private hostThemeClassName: string | null = null;
   private readonly homeContainer: HTMLElement;
@@ -33,6 +46,7 @@ export abstract class BasePopup {
   private readonly onRootMouseDown = (event: MouseEvent): void => {
     event.preventDefault();
     event.stopPropagation();
+    this.pressTarget = event.target;
   };
 
   constructor({
@@ -64,11 +78,7 @@ export abstract class BasePopup {
       "aria-label": this.phrases.close,
     });
     button.appendChild(createIcon("close", this.icons));
-    this.staticScope.listen(button, "mousedown", (event) => {
-      event.preventDefault();
-      this.close();
-      this.onExplicitClosed();
-    });
+    this.staticScope.listen(button, "click", (event) => this.handleCloseClick(button, event));
     this.staticScope.listen(button, "keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -78,6 +88,23 @@ export abstract class BasePopup {
     });
 
     return button;
+  }
+
+  private handleCloseClick(button: HTMLButtonElement, event: MouseEvent): void {
+    if (!isActivationOf(button, this.takePressTarget(), event)) {
+      return;
+    }
+
+    this.close();
+    this.onExplicitClosed();
+  }
+
+  protected takePressTarget(): EventTarget | null {
+    const pressTarget = this.pressTarget;
+
+    this.pressTarget = null;
+
+    return pressTarget;
   }
 
   protected abstract createRoot(): HTMLElement;
@@ -160,6 +187,7 @@ export abstract class BasePopup {
     this.root.style.left = "";
     this.root.style.top = "";
     this.root.style.maxHeight = "";
+    this.root.style.maxWidth = "";
     this.closeButton?.remove();
     container.appendChild(this.root);
   }
