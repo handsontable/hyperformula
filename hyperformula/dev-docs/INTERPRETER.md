@@ -103,7 +103,7 @@ This list is the authority; the skills link here rather than repeating it.
 
 1. the plugin implementation in `hyperformula/src/interpreter/plugin/`, plus its `implementedFunctions` metadata — and a new plugin class must be exported from `hyperformula/src/interpreter/plugin/index.ts`: `hyperformula/src/index.ts` registers the built-in plugins from that module's exports (only the protected `VersionPlugin` is loaded by `FunctionRegistry` itself), so an unexported one compiles but every function in it evaluates to `#NAME?`;
 2. the catalogue entry in `hyperformula/src/interpreter/functionMetadata/categories/` — see [`FUNCTION-CATALOGUE.md`](FUNCTION-CATALOGUE.md);
-3. the license capability table in `hyperformula/src/license/functionCapabilities.ts` — see [`LICENSING.md`](LICENSING.md#the-license-capability-table);
+3. the license capability table in `hyperformula/src/license/functionCapabilities.ts`, in the group the internal packaging specification assigns — see [`LICENSING.md`](LICENSING.md#the-license-capability-table);
 4. **every** language file in `hyperformula/src/i18n/languages/` — see [`I18N.md`](I18N.md);
 5. tests — see [`TESTING.md`](TESTING.md);
 6. the changelog entry — see [`DEFINITION-OF-DONE.md`](../../dev-docs/DEFINITION-OF-DONE.md).
