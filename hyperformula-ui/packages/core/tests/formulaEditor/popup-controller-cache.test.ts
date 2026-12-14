@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CN } from "../../src/theme/classNames";
 import {
+  clickElement,
   createEditorHarness,
   keyUp,
   requireEditorRoot,
@@ -93,7 +94,7 @@ function clickPopupClose(className: string): void {
     throw new Error(`expected a close button inside ${className}`);
   }
 
-  closeButton.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  clickElement(closeButton);
 }
 
 function moveCaretTo(host: HTMLElement, offset: number): void {
