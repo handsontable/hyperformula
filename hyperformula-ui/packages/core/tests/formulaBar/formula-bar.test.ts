@@ -6,7 +6,7 @@ import { FormulaEditor as FormulaEditorImpl } from "../../src/formulaEditor/form
 import { REF_PALETTE } from "../../src/theme/refPalette";
 import type { LiveRegion } from "../../src/ui/liveRegion";
 import { PopupContext } from "../../src/ui/popup/popupContext";
-import { makeBarAdapter, makeFormulaBar } from "../helpers";
+import { clickElement, makeBarAdapter, makeFormulaBar } from "../helpers";
 
 let sharedPopupCtx: PopupContext;
 
@@ -41,6 +41,12 @@ function barValue(container: HTMLElement): string {
 
 function placeholderEl(container: HTMLElement): HTMLElement {
   return container.querySelector(".hfe-formula-bar__idle") as HTMLElement;
+}
+
+function pressOnPlaceholder(container: HTMLElement, key: string): void {
+  placeholderEl(container).dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+  );
 }
 
 function overlayEl(container: HTMLElement): HTMLElement {
@@ -147,7 +153,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(overlayEl(container).hidden).toBe(false);
     expect(container.querySelector("textarea")).not.toBeNull();
@@ -177,7 +183,7 @@ describe("FormulaBar single-editor host switch", () => {
       overlayHiddenOnAttach.push(target.hidden);
       attachTo(target);
     });
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(overlayHiddenOnAttach).toEqual([false]);
     controller.destroy();
@@ -208,7 +214,7 @@ describe("FormulaBar single-editor host switch", () => {
     vi.spyOn(textarea, "focus").mockImplementation(() => {
       textarea.scrollTop = 40;
     });
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(textarea.scrollTop).toBe(0);
     expect(editor.getCaretOffset()).toBe(formula.length);
@@ -234,7 +240,7 @@ describe("FormulaBar single-editor host switch", () => {
     vi.spyOn(textarea, "focus").mockImplementation(() => {
       textarea.scrollTop = 40;
     });
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(textarea.scrollTop).toBe(40);
     controller.destroy();
@@ -257,7 +263,7 @@ describe("FormulaBar single-editor host switch", () => {
       overlayHiddenOnAttach.push(target.hidden);
       attachTo(target);
     });
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(overlayHiddenOnAttach).toEqual([false]);
     controller.destroy();
@@ -274,7 +280,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(overlayEl(container).hidden).toBe(true);
 
@@ -301,7 +307,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
     expect(visibility.at(-1)).toBe(false);
 
     controller.destroy();
@@ -355,7 +361,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -383,7 +389,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -411,7 +417,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -440,7 +446,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -473,7 +479,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -503,7 +509,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -540,7 +546,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -580,7 +586,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
     textarea.dispatchEvent(new Event("focus"));
@@ -647,7 +653,7 @@ describe("FormulaBar single-editor host switch", () => {
     fireInlineStart(mount, "=A1");
     expect(mount.querySelector("textarea")).not.toBeNull();
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     expect(container.querySelector(".hfe-formula-bar__overlay textarea")).not.toBeNull();
     expect(overlayEl(container).hidden).toBe(false);
@@ -792,7 +798,7 @@ describe("FormulaBar single-editor host switch", () => {
     editor.destroy();
   });
 
-  it("seeds beginEdit with the cell's current formula on focus activation", () => {
+  it("seeds beginEdit with the cell's current formula on Enter activation", () => {
     const container = document.createElement("div");
     const { adapter } = makeBarAdapter({
       getActiveCell: activeCellAtOrigin,
@@ -801,11 +807,47 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new FocusEvent("focus"));
+    pressOnPlaceholder(container, "Enter");
 
     expect(adapter.beginEdit).toHaveBeenCalledWith(expect.anything(), "=EXISTING");
     controller.destroy();
     editor.destroy();
+  });
+
+  it("seeds beginEdit with the current formula plus the typed character on a printable key", () => {
+    const container = document.createElement("div");
+    const { adapter } = makeBarAdapter({
+      getActiveCell: activeCellAtOrigin,
+      getCellFormula: () => "=A1+",
+    });
+    const editor = makeEditor(adapter);
+    const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
+
+    pressOnPlaceholder(container, "1");
+
+    expect(adapter.beginEdit).toHaveBeenCalledWith(expect.anything(), "=A1+1");
+    controller.destroy();
+    editor.destroy();
+  });
+
+  it("does not begin an edit when the placeholder only receives focus", () => {
+    const container = document.createElement("div");
+    const { adapter } = makeBarAdapter({
+      getActiveCell: activeCellAtOrigin,
+      getCellFormula: () => "=EXISTING",
+    });
+    const editor = makeEditor(adapter);
+    const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
+
+    document.body.appendChild(container);
+    placeholderEl(container).focus();
+
+    expect(document.activeElement).toBe(placeholderEl(container));
+    expect(adapter.beginEdit).not.toHaveBeenCalled();
+    expect(overlayEl(container).hidden).toBe(true);
+    controller.destroy();
+    editor.destroy();
+    container.remove();
   });
 
   it("does not begin a second edit when the placeholder is activated mid-edit", () => {
@@ -822,8 +864,8 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new FocusEvent("focus"));
-    placeholderEl(container).dispatchEvent(new FocusEvent("focus"));
+    pressOnPlaceholder(container, "Enter");
+    pressOnPlaceholder(container, "Enter");
 
     expect(adapter.beginEdit).toHaveBeenCalledTimes(1);
     controller.destroy();
@@ -843,7 +885,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new FocusEvent("focus"));
+    pressOnPlaceholder(container, "Enter");
 
     expect(adapter.selectFirstCell).toHaveBeenCalledOnce();
     expect(adapter.beginEdit).toHaveBeenCalledWith({ sheet: "", col: 0, row: 0 }, "=FIRST");
@@ -901,7 +943,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const renderSpy = vi.spyOn(FormulaBarCell.prototype, "renderValue");
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
@@ -944,7 +986,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
 
@@ -979,7 +1021,7 @@ describe("FormulaBar single-editor host switch", () => {
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
-    placeholderEl(container).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    clickElement(placeholderEl(container));
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
 
@@ -1127,17 +1169,18 @@ describe("FormulaBar deferred inline-edit start", () => {
   function makeDeferredHarness() {
     const container = document.createElement("div");
     const mount = document.createElement("div");
+    const beginEdit = vi.fn(() => true);
     const { adapter, fireInlineStart } = makeBarAdapter({
       getActiveCell: activeCellAtOrigin,
       getCellFormula: () => "=BAR",
-      beginEdit: () => true,
+      beginEdit,
     });
     const editor = makeEditor(adapter);
     const controller = makeFormulaBar(container, { adapter, editor, knownFunctions: new Set() });
 
     document.body.append(container, mount);
 
-    return { container, mount, adapter, fireInlineStart, editor, controller };
+    return { container, mount, adapter, beginEdit, fireInlineStart, editor, controller };
   }
 
   afterEach(() => {
@@ -1148,12 +1191,51 @@ describe("FormulaBar deferred inline-edit start", () => {
     const { container, mount, fireInlineStart, editor, controller } = makeDeferredHarness();
 
     placeholderEl(container).focus();
+    pressOnPlaceholder(container, "Enter");
     fireInlineStart(mount, "=BAR");
 
     const textarea = container.querySelector("textarea") as HTMLTextAreaElement;
 
     expect(overlayEl(container).hidden).toBe(false);
     expect(document.activeElement).toBe(textarea);
+
+    controller.destroy();
+    editor.destroy();
+  });
+
+  it("keeps the keys typed on the idle bar before a deferred start arrives", () => {
+    const { container, mount, beginEdit, fireInlineStart, editor, controller } =
+      makeDeferredHarness();
+
+    placeholderEl(container).focus();
+    pressOnPlaceholder(container, "+");
+    pressOnPlaceholder(container, "1");
+    pressOnPlaceholder(container, "2");
+
+    expect(beginEdit).toHaveBeenCalledTimes(1);
+    expect(beginEdit).toHaveBeenCalledWith(expect.anything(), "=BAR+");
+
+    fireInlineStart(mount, "=BAR+");
+
+    expect(editor.getValue()).toBe("=BAR+12");
+
+    controller.destroy();
+    editor.destroy();
+  });
+
+  it("drops the buffered keys when a deferred bar-initiated start is cancelled", () => {
+    const { container, mount, fireInlineStart, editor, controller } = makeDeferredHarness();
+    const outside = document.createElement("button");
+
+    document.body.appendChild(outside);
+    placeholderEl(container).focus();
+    pressOnPlaceholder(container, "+");
+    pressOnPlaceholder(container, "1");
+    outside.focus();
+    fireInlineStart(mount, "=BAR+");
+    fireInlineStart(mount, "=BAR");
+
+    expect(editor.getValue()).toBe("=BAR");
 
     controller.destroy();
     editor.destroy();
@@ -1166,6 +1248,7 @@ describe("FormulaBar deferred inline-edit start", () => {
 
     document.body.appendChild(outside);
     placeholderEl(container).focus();
+    pressOnPlaceholder(container, "Enter");
     outside.focus();
     fireInlineStart(mount, "=BAR");
 
@@ -1182,6 +1265,7 @@ describe("FormulaBar deferred inline-edit start", () => {
       makeDeferredHarness();
 
     placeholderEl(container).focus();
+    pressOnPlaceholder(container, "Enter");
     addressInput(container).focus();
     fireInlineStart(mount, "=BAR");
 
@@ -1489,5 +1573,37 @@ describe("FormulaBar address box when the grid cannot select", () => {
 
     harness.controller.destroy();
     harness.editor.destroy();
+  });
+});
+
+describe("FormulaBar reference limits", () => {
+  it("does not color a reference past the engine's maxRows in the idle view", () => {
+    class SmallHF {
+      getConfig() {
+        return { maxColumns: 5, maxRows: 10 };
+      }
+    }
+    const container = document.createElement("div");
+    const { adapter } = makeBarAdapter({
+      getActiveCell: activeCellAtOrigin,
+      getCellFormula: () => "=A10+A11",
+    });
+    const editor = new FormulaEditorImpl(document.createElement("div"), {
+      popupCtx: sharedPopupCtx,
+      adapter,
+      hyperformula: new SmallHF(),
+      onCommit: (value) => adapter.commit(value),
+      onCancel: () => adapter.cancel(),
+    });
+    const controller = makeFormulaBar(container, {
+      adapter,
+      editor,
+      knownFunctions: new Set(["SUM"]),
+    });
+
+    expect(Object.keys(refIndexByText(placeholderEl(container)))).toEqual(["A10"]);
+
+    controller.destroy();
+    editor.destroy();
   });
 });

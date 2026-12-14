@@ -94,6 +94,58 @@ describe("FocusTrap", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it("exits instead of wrapping past either end when wrap is off", () => {
+    const root = makeRoot('<a href="#one">one</a><button type="button">two</button>');
+    const onExit = vi.fn();
+    const trap = new FocusTrap(root, { onExit, wrap: false });
+    const link = root.querySelector("a") as HTMLElement;
+    const button = root.querySelector("button") as HTMLElement;
+
+    trap.focusFirst();
+    trap.interceptKeydown(keydown(link, "Tab"));
+
+    expect(document.activeElement).toBe(button);
+    expect(onExit).not.toHaveBeenCalled();
+
+    const forward = keydown(button, "Tab");
+
+    trap.interceptKeydown(forward);
+
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(button);
+
+    link.focus();
+    const backward = keydown(link, "Tab", { shiftKey: true });
+
+    trap.interceptKeydown(backward);
+
+    expect(onExit).toHaveBeenCalledTimes(2);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(link);
+  });
+
+  it("leaves Tab to the browser at either end when wrap is off and there is no onExit", () => {
+    const root = makeRoot('<a href="#one">one</a><button type="button">two</button>');
+    const trap = new FocusTrap(root, { wrap: false });
+    const link = root.querySelector("a") as HTMLElement;
+    const button = root.querySelector("button") as HTMLElement;
+
+    button.focus();
+    const forward = keydown(button, "Tab");
+
+    trap.interceptKeydown(forward);
+
+    expect(forward.defaultPrevented).toBe(false);
+
+    link.focus();
+    const backward = keydown(link, "Tab", { shiftKey: true });
+
+    trap.interceptKeydown(backward);
+
+    expect(backward.defaultPrevented).toBe(false);
+  });
+
   it("Shift+Tab from outside the focusables wraps to the last element", () => {
     const root = makeRoot('<a href="#one">one</a><button type="button">two</button><input />');
     const trap = new FocusTrap(root);
