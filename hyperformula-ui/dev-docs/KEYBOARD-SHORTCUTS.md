@@ -91,8 +91,9 @@ on `ShortcutManager` — the manager's handlers stay no-arg. With today's two fo
 `*Back` commands delegate straight to the forward logic (identical observable behavior); a
 future third stop only changes the `*Back` bodies.
 
-Also: Tab / Shift+Tab while the popup holds focus cycle through its focusable elements,
-wrapping (the trap's `exitKeys` is `["F6"]` only — Escape is handled by the popup itself, not
+Also: Tab / Shift+Tab while the popup holds focus move through its focusable elements; Tab
+on the last one or Shift+Tab on the first returns focus to the editor instead of wrapping
+(the trap's `exitKeys` is `["F6"]` only — Escape is handled by the popup itself, not
 the trap); Enter / Space on the close button closes the popup and returns focus to the editor.
 The popup root advertises the exit via `aria-keyshortcuts="F6"` (SC 2.1.2). While docked into
 a host container (`attachToHost`) the popup sits in normal page flow, so Tab is not trapped
