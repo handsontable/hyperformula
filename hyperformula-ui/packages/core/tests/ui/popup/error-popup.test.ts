@@ -3,7 +3,7 @@ import { CN } from "../../../src/theme/classNames";
 import { cellErrorMessage, setCellError } from "../../../src/ui/popup/cellError";
 import { ErrorPopup } from "../../../src/ui/popup/errorPopup";
 import { PopupContext } from "../../../src/ui/popup/popupContext";
-import { sel } from "../../helpers";
+import { clickElement, sel } from "../../helpers";
 
 describe("cellErrorMessage", () => {
   it("returns null for non-error values", () => {
@@ -399,7 +399,7 @@ describe("ErrorPopup DOM rendering", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
     expect(closablePopup.isVisible()).toBe(false);
 
     cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
@@ -435,7 +435,7 @@ describe("ErrorPopup DOM rendering", () => {
     hoveredCell.dispatchEvent(
       new MouseEvent("mouseout", { bubbles: true, relatedTarget: popupRoot }),
     );
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
 
     expect(closablePopup.isVisible()).toBe(false);
 
@@ -493,7 +493,7 @@ describe("ErrorPopup DOM rendering", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
 
     expect(reentrantPopup.isVisible()).toBe(false);
 
