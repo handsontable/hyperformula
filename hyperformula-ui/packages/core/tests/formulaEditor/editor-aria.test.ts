@@ -137,7 +137,8 @@ describe("FormulaEditor ARIA wiring", () => {
 
     expect(listbox.id).not.toBe("");
     expect(textarea.getAttribute("aria-controls")).toBe(listbox.id);
-    expect(textarea.getAttribute("aria-expanded")).toBe("true");
+    expect(textarea.getAttribute("aria-expanded")).toBeNull();
+    expect(textarea.getAttribute("role")).toBeNull();
 
     const options = Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]'));
     const firstOption = options[0];
@@ -186,7 +187,7 @@ describe("FormulaEditor ARIA wiring", () => {
 
     expect(textarea.getAttribute("aria-controls")).toBeNull();
     expect(textarea.getAttribute("aria-activedescendant")).toBeNull();
-    expect(textarea.getAttribute("aria-expanded")).toBe("false");
+    expect(textarea.getAttribute("aria-expanded")).toBeNull();
 
     destroy();
   });
