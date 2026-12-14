@@ -31,6 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed `moveCells`, and `cut` followed by `paste`, throwing an error after moving cells that include an empty one to another sheet, which also left nothing to undo. [#1951](https://github.com/handsontable/hyperformula/pull/1951)
 - Fixed the `ERF` function losing precision near zero and the `ERFC` function losing it for large arguments, which also corrected `NORM.INV`, `NORM.S.INV` and `LOGNORM.INV` in the tails (e.g. `=NORM.S.INV(1e-20)` now returns `-9.2623400898` instead of `-9.1468519416`). [#1795](https://github.com/handsontable/hyperformula/pull/1795)
 - Fixed `ROW`, `COLUMN` and `SHEET` keeping their old result after `moveCells`, or `cut` followed by `paste`, moved the cell they point at, and `FORMULATEXT` keeping the old text of a formula whose references moved. [#1959](https://github.com/handsontable/hyperformula/pull/1959)
+- Fixed `INDEX`, `MEDIAN`, `VLOOKUP`, `HLOOKUP` and other functions that take a range reading a whole column of a sheet with one row, or a whole row of a sheet with one column, as a single cell, e.g. `=INDEX(Sheet2!A:A, 2)` now returns an empty value instead of `#REF!`. [#1962](https://github.com/handsontable/hyperformula/pull/1962)
 
 ## [4.0.0] - 2026-12-02
 
