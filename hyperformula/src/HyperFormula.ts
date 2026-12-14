@@ -18,6 +18,7 @@ import {
   SimpleCellAddress
 } from './Cell'
 import {CellContent, CellContentParser, RawCellContent} from './CellContentParser'
+import {ContentChanges} from './ContentChanges'
 import {CellValue} from './CellValue'
 import {Config, getDefaultConfig} from './Config'
 import {ColumnRowIndex, CrudOperations} from './CrudOperations'
@@ -5324,9 +5325,16 @@ export class HyperFormula implements TypedEmitter {
    * When enough transformations have accumulated, forces all formula vertices and
    * column index entries to apply pending lazy transformations, then compacts the
    * transformation history and cleans up orphaned undo oldData entries.
+   *
+   * The errors already waiting in `pendingChanges`, such as an error value typed into a cell
+   * earlier in a batch, are moved to the current version too, so their origin address can still
+   * be resolved when the changes are exported.
+   *
+   * @param {ContentChanges} pendingChanges - the changes collected so far and not yet exported
    */
-  private compactLazyTransformationsIfNeeded(): void {
+  private compactLazyTransformationsIfNeeded(pendingChanges: ContentChanges): void {
     if (this._lazilyTransformingAstService.needsCompaction()) {
+      pendingChanges.mapErrorValues(error => this._dependencyGraph.rebaseOriginAddress(error))
       this._dependencyGraph.forceApplyPostponedTransformations()
       this._columnSearch.forceApplyPostponedTransformations()
       this._lazilyTransformingAstService.compact()
@@ -5349,7 +5357,7 @@ export class HyperFormula implements TypedEmitter {
       const verticesToRecomputeFrom = this.dependencyGraph.verticesToRecompute()
       this.dependencyGraph.clearDirtyVertices()
 
-      this.compactLazyTransformationsIfNeeded()
+      this.compactLazyTransformationsIfNeeded(changes)
 
       if (verticesToRecomputeFrom.length > 0) {
         changes.addAll(this.evaluator.partialRun(verticesToRecomputeFrom))

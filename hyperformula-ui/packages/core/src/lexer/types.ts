@@ -37,9 +37,16 @@ export interface Token {
   meta?: CellRefMeta | RangeRefMeta | CommentMeta | NamedExprMeta | Record<string, unknown>;
 }
 
-export interface LexerOptions {
+export interface ReferenceLimits {
+  maxColumns: number;
+  maxRows: number;
+}
+
+export interface LexerSeparators {
   decimalSeparator: string;
   argSeparator: string;
   arrayColumnSeparator: string;
   arrayRowSeparator: string;
 }
+
+export interface LexerOptions extends LexerSeparators, ReferenceLimits {}
