@@ -24,8 +24,19 @@ describe("DEFAULT_PHRASES.cellError", () => {
 });
 
 describe("DEFAULT_PHRASES.errorTypeDescription", () => {
-  it("describes a circular reference", () => {
-    expect(DEFAULT_PHRASES.errorTypeDescription("CYCLE")).toBe("Circular reference.");
+  it.each([
+    ["DIV_BY_ZERO", "Division by zero."],
+    ["NA", "The value is not available."],
+    ["NAME", "Invalid name."],
+    ["NUM", "Invalid number."],
+    ["REF", "Invalid reference."],
+    ["VALUE", "Wrong type of argument."],
+    ["CYCLE", "Circular reference."],
+    ["ERROR", "An error occurred."],
+    ["CALC", "Calculation error."],
+    ["LIC", "License key problem."],
+  ])("describes the %s error type", (errorType, description) => {
+    expect(DEFAULT_PHRASES.errorTypeDescription(errorType)).toBe(description);
   });
 
   it("has no description for an unknown error type", () => {

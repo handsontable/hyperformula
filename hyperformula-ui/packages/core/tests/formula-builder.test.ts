@@ -1174,6 +1174,25 @@ describe("FormulaBuilder document and portal parent", () => {
     builder.destroy();
   });
 
+  it("gives a marked cell whose error has no message a screen-reader description of its type", async () => {
+    const rootEl = document.createElement("div");
+    const cell = document.createElement("td");
+
+    rootEl.appendChild(cell);
+    document.body.appendChild(rootEl);
+    onTestFinished(() => rootEl.remove());
+
+    const builder = new FormulaBuilder({ rootEl });
+    onTestFinished(() => builder.destroy());
+
+    builder.markCell(cell, { type: "REF", value: "#REF!" });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const id = cell.getAttribute("aria-describedby") ?? "";
+
+    expect(document.getElementById(id)?.textContent).toBe("Invalid reference.");
+  });
+
   it("keeps a marked cell's error description in the shadow root, so its id resolves from the cell", async () => {
     const shadow = shadowHost();
     const rootEl = document.createElement("div");
