@@ -266,6 +266,7 @@ export class FormulaEditor {
         return;
       }
 
+      this.popupCtrl.markCaretMoved();
       this.highlights.afterMutation();
       this.popupCtrl.maybeShowPopup();
     });

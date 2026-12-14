@@ -1,3 +1,4 @@
+import { TokenType } from "../lexer/tokens";
 import { CN } from "../theme/classNames";
 import { activeCallContext, currentFunctionPrefix } from "../ui/caret/tokenContext";
 import { findAncestor, viewOf } from "../ui/dom";
@@ -12,6 +13,7 @@ import type { EditorContext } from "./types";
 export class PopupController {
   private suggestionsSuppressed = false;
   private fnHelpSuppressed = false;
+  private caretMovedSinceEdit = false;
   private cachedClip: HTMLElement | null | undefined;
 
   constructor(
@@ -82,6 +84,11 @@ export class PopupController {
   resetSuppression(): void {
     this.suggestionsSuppressed = false;
     this.fnHelpSuppressed = false;
+    this.caretMovedSinceEdit = false;
+  }
+
+  markCaretMoved(): void {
+    this.caretMovedSinceEdit = true;
   }
 
   markSuggestionsSuppressed(): void {
@@ -107,7 +114,10 @@ export class PopupController {
     const callContext = activeCallContext(tokens, offset);
 
     const suggestionsEligible =
-      !this.suggestionsSuppressed && prefixContext !== null && prefixContext.prefix.length > 0;
+      !this.suggestionsSuppressed &&
+      prefixContext !== null &&
+      prefixContext.prefix.length > 0 &&
+      !(this.caretMovedSinceEdit && tokens.some((token) => token.start === offset));
     const fnHelpEligible = !this.fnHelpSuppressed && callContext !== null;
 
     if (!suggestionsEligible && !fnHelpEligible) {
@@ -192,7 +202,10 @@ export class PopupController {
     this.refs.resetLastRef();
 
     const isNamed = item.kind === "named";
-    const insertText = isNamed ? item.value : `${item.value}()`;
+    const parenFollows = tokens.some(
+      (token) => token.start === offset && token.type === TokenType.LPAREN,
+    );
+    const insertText = isNamed || parenFollows ? item.value : `${item.value}()`;
     const caret = prefixContext.start + item.value.length + (isNamed ? 0 : 1);
 
     applyEditorEdit(this.ctx, this.highlights, {
