@@ -46,7 +46,7 @@ new FormulaBuilder({
 });
 ```
 
-The full list, with the English defaults, is `DEFAULT_PHRASES`.
+The full list, with the English defaults, is `DEFAULT_PHRASES`. `errorTypeDescription` describes an error that has no message by its type (`"REF"` → `Invalid reference.`); return `null` to show the bare code. The default `cellError` adds a full stop only when the message does not already end with `.`, `!` or `?`; a replacement should do the same.
 
 ## Reference colors
 

@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Added the `referenceLimits` option (`maxColumns`, `maxRows`) to `FormulaBarCell`, so its idle view colors only references within the sheet size. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
-- Added the `errorTypeDescription` phrase, which describes an error without a message by its type, for example `Invalid reference.` for `#REF!`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
+- Added the required `errorTypeDescription` member to `Phrases`, which describes an error without a message by its type, e.g. `Invalid reference.` for `#REF!`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
 
 ### Fixed
 - Fixed the editor treating text past the sheet size, such as `=CONCATENATEA1`, or row 0, such as `=A0`, as a cell reference, which could hang the grid. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
 - Fixed the function suggestions not opening for letters typed in front of other text, as in `=SU|(A1)` or `=SU|+A1`. Accepting a function before an existing `(` now inserts only its name. A caret inside a name, as in `=S|UM`, no longer opens the list. [#1932](https://github.com/handsontable/hyperformula/pull/1932)
-- Fixed the error tooltip, screen-reader description and commit announcement showing only the code for an error without a message, and the default announcement ending with two full stops. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
+- Fixed an error without a message showing only its code in the tooltip and announcement and having no screen-reader description; the default announcement no longer adds a full stop after `.`, `!` or `?`. [#1956](https://github.com/handsontable/hyperformula/pull/1956)
 
 ## [0.3.8] - 2026-12-03
 
