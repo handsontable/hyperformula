@@ -68,6 +68,8 @@ Pass the raw args, the state, `this.metadata('ID')`, and a plain implementation 
 | `minValue`, `maxValue`, `lessThan`, `greaterThan` | Range constraints, enforced during coercion |
 | `passSubtype` | Keep the extended number subtype instead of unwrapping to a raw number |
 
+`Interpreter.evaluateAst` returns a range of one cell as that cell's value, so a scalar argument or an operator gets the value. An argument declared `RANGE` or `ANY` is evaluated with `Interpreter.evaluateRangeArgument` instead, which keeps a whole column or row as a range when it has one cell, as the column of a one-row sheet does: the function still sees the reference and can reach the rows below the data.
+
 ### Function-level metadata
 
 | Field | Set it when |

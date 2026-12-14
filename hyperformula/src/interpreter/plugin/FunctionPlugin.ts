@@ -540,10 +540,38 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     return argumentValue.data[targetRowNum]?.[targetColNum]
   }
 
+  /**
+   * Evaluates the arguments of a call. An argument declared `RANGE` or `ANY` keeps a whole column or row as a range
+   * even when it has one cell; see {@link Interpreter.evaluateRangeArgument}.
+   *
+   * @param {Ast[]} args - The arguments' AST nodes.
+   * @param {InterpreterState} state - Current interpreter evaluation state.
+   * @param {FunctionMetadata} metadata - The function's metadata.
+   * @returns {[InterpreterValue, boolean, boolean][]} For each argument value: the value, whether it is a cell of a range
+   * expanded by `expandRanges` (skipped when it cannot be coerced), and whether the argument is syntactically empty.
+   */
   protected evaluateArguments(args: Ast[], state: InterpreterState, metadata: FunctionMetadata): [InterpreterValue, boolean, boolean][] {
-    return metadata.expandRanges
-      ? this.listOfScalarValues(args, state)
-      : args.map((ast) => [this.evaluateAst(ast, state), false, ast.type === AstNodeType.EMPTY])
+    if (metadata.expandRanges) {
+      return this.listOfScalarValues(args, state)
+    }
+    const argumentsMetadata = this.buildMetadataForEachArgumentValue(args.length, metadata)
+    return args.map((ast, i) => [
+      FunctionPlugin.takesRange(argumentsMetadata[i]) ? this.interpreter.evaluateRangeArgument(ast, state) : this.evaluateAst(ast, state),
+      false,
+      ast.type === AstNodeType.EMPTY,
+    ])
+  }
+
+  /**
+   * Tells whether an argument is declared to take a range as it is: `RANGE` or `ANY`, rather than a scalar type that
+   * a range is coerced or vectorized to.
+   *
+   * @param {Maybe<FunctionArgument>} argumentMetadata - The argument's metadata; `undefined` past the declared arguments.
+   * @returns {boolean} `true` for a `RANGE` or `ANY` argument.
+   */
+  private static takesRange(argumentMetadata: Maybe<FunctionArgument>): boolean {
+    return argumentMetadata !== undefined
+      && (argumentMetadata.argumentType === FunctionArgumentType.RANGE || argumentMetadata.argumentType === FunctionArgumentType.ANY)
   }
 
   protected buildMetadataForEachArgumentValue(numberOfArgumentValuesPassed: number, metadata: FunctionMetadata): FunctionArgument[] {
@@ -588,8 +616,7 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
       return false
     }
 
-    return argumentValue instanceof SimpleRangeValue
-      && !([ FunctionArgumentType.RANGE, FunctionArgumentType.ANY ] as FunctionArgumentType[]).includes(argumentMetadata.argumentType)
+    return argumentValue instanceof SimpleRangeValue && !FunctionPlugin.takesRange(argumentMetadata)
   }
 
   protected runFunctionWithReferenceArgument = (

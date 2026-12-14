@@ -78,7 +78,47 @@ export class Interpreter {
     return this.functionRegistry.getFunctionPlugin(functionId) === plugin
   }
 
+  /**
+   * Evaluates an AST node. A range of one cell is returned as that cell's value.
+   *
+   * @param {Ast} ast - The AST node to evaluate.
+   * @param {InterpreterState} state - Current interpreter evaluation state.
+   * @returns {InterpreterValue} The value of the node.
+   */
   public evaluateAst(ast: Ast, state: InterpreterState): InterpreterValue {
+    return this.evaluateAstAndPostprocess(ast, state, false)
+  }
+
+  /**
+   * Evaluates a function argument that the function reads as a range, such as the `array` of INDEX.
+   *
+   * Like {@link evaluateAst}, except that a whole column or row stays a range when it has one cell, as the column of a
+   * one-row sheet does. As a single value it would lose its reference and its size: INDEX could not reach its row 2,
+   * and an aggregate would read its blank cell as a value rather than skip it. Parentheses around the argument are
+   * ignored.
+   *
+   * @param {Ast} ast - The argument's AST node.
+   * @param {InterpreterState} state - Current interpreter evaluation state.
+   * @returns {InterpreterValue} The value of the argument.
+   */
+  public evaluateRangeArgument(ast: Ast, state: InterpreterState): InterpreterValue {
+    let argument = ast
+    while (argument.type === AstNodeType.PARENTHESIS) {
+      argument = argument.expression
+    }
+    return this.evaluateAstAndPostprocess(argument, state, true)
+  }
+
+  /**
+   * Evaluates an AST node, then turns a number overflow into #NUM!, -0 into 0, and a range of one cell into that
+   * cell's value, unless the range is a whole column or row and `keepWholeColumnsAndRows` is set.
+   *
+   * @param {Ast} ast - The AST node to evaluate.
+   * @param {InterpreterState} state - Current interpreter evaluation state.
+   * @param {boolean} keepWholeColumnsAndRows - Whether a whole column or row of one cell stays a range.
+   * @returns {InterpreterValue} The value of the node.
+   */
+  private evaluateAstAndPostprocess(ast: Ast, state: InterpreterState, keepWholeColumnsAndRows: boolean): InterpreterValue {
     let val = this.evaluateAstWithoutPostprocessing(ast, state)
     if (isExtendedNumber(val)) {
       if (isNumberOverflow(getRawValue(val))) {
@@ -87,7 +127,7 @@ export class Interpreter {
         val = cloneNumber(val, fixNegativeZero(getRawValue(val)))
       }
     }
-    if (val instanceof SimpleRangeValue && val.height() === 1 && val.width() === 1) {
+    if (val instanceof SimpleRangeValue && val.height() === 1 && val.width() === 1 && !(keepWholeColumnsAndRows && isWholeColumnOrRow(val))) {
       [[val]] = val.data
     }
     return wrapperForRootVertex(val, state.formulaVertex)
@@ -510,6 +550,16 @@ function binaryErrorWrapper<T extends InterpreterValue>(op: (arg1: T, arg2: T) =
   } else {
     return op(arg1, arg2)
   }
+}
+
+/**
+ * Tells whether a range value comes from a whole column or row: a range with no last row or no last column.
+ *
+ * @param {SimpleRangeValue} val - The range value.
+ * @returns {boolean} `true` for a whole column or row.
+ */
+function isWholeColumnOrRow(val: SimpleRangeValue): boolean {
+  return val.range !== undefined && (!Number.isFinite(val.range.height()) || !Number.isFinite(val.range.width()))
 }
 
 function wrapperForRootVertex(val: InterpreterValue, vertex?: FormulaVertex): InterpreterValue {
