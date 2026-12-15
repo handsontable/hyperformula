@@ -272,7 +272,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
       // An array constant is an array whatever it holds, a single error included.
       return TYPE_CODE_ARRAY
     }
-    const value = this.evaluateAst(ast.args[0], state)
+    const value = this.interpreter.evaluateRangeArgument(ast.args[0], state)
     if (value instanceof SimpleRangeValue) {
       return TYPE_CODE_ARRAY
     }
