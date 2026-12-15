@@ -41,7 +41,27 @@ describe("cellErrorDetails", () => {
         value: "#NAME?",
         message: "Function name FOO not recognized.",
       }),
-    ).toEqual({ title: "#NAME?", description: "Function name FOO not recognized." });
+    ).toEqual({
+      title: "#NAME?",
+      description: "Function name FOO not recognized.",
+      accessibleDescription: "Function name FOO not recognized.",
+    });
+  });
+
+  it("keeps the full parse error as the description and its first sentence as the accessible one", () => {
+    const message = [
+      "Parsing error. Expecting: one of these possible Token sequences:",
+      "  1. [AdditionOp]",
+      "  2. [MinusOp]",
+      "  3. [ErrorLiteral]",
+      "but found: ''",
+    ].join("\n");
+
+    expect(cellErrorDetails({ type: "ERROR", value: "#ERROR!", message })).toEqual({
+      title: "#ERROR!",
+      description: message,
+      accessibleDescription: "Parsing error.",
+    });
   });
 
   it("gives no description when the error has no message", () => {

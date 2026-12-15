@@ -18,7 +18,14 @@ import { withSharedClose } from "./ui/popup/popupsOptions";
 import type { LayoutDirection, PopupsOptions } from "./ui/popup/types";
 import type { IconsOptions } from "./ui/types";
 
-const reportedMissingContainers = new Set<string>();
+const reportedWarnings = new Set<string>();
+
+function warnOnce(warning: string): void {
+  if (!reportedWarnings.has(warning)) {
+    reportedWarnings.add(warning);
+    console.warn(warning);
+  }
+}
 
 function styleRootsFor(
   rootDocument: Document,
@@ -91,7 +98,8 @@ export interface FormulaBuilderOptions
    * host grid shows formula errors itself: the host then owns the popup and the cell's
    * accessible description, and can read an error with `cellErrorDetails()`.
    * {@link FormulaBuilder.markCell} still writes the error mark, class, and `aria-invalid`.
-   * While `false`, `popups.error` has no effect.
+   * While `false`, `popups.error` has no effect, and passing it logs a warning once.
+   * Construction-only.
    *
    * @defaultValue `true`
    */
@@ -209,6 +217,10 @@ export class FormulaBuilder {
     const suggestionsOptions = withSharedClose(popups?.showClose, suggestionsOwn);
     const fnHelpOptions = withSharedClose(popups?.showClose, fnHelpOwn);
     const errorOptions = withSharedClose(popups?.showClose, popups?.error);
+
+    if (options.showErrorPopup === false && popups?.error !== undefined) {
+      warnOnce("FormulaBuilder: popups.error has no effect while showErrorPopup is false");
+    }
 
     this.errorPopup =
       options.showErrorPopup === false
@@ -333,12 +345,7 @@ export class FormulaBuilder {
       return containerEl;
     }
 
-    const warning = `FormulaBuilder: ${label} "${container}" not found; using the default placement`;
-
-    if (!reportedMissingContainers.has(warning)) {
-      reportedMissingContainers.add(warning);
-      console.warn(warning);
-    }
+    warnOnce(`FormulaBuilder: ${label} "${container}" not found; using the default placement`);
 
     return undefined;
   }

@@ -167,8 +167,16 @@ export interface CellErrorDetails {
   title: string;
 
   /**
-   * The engine's full message, for example `Function name FOO not recognized.`; left out when
-   * the engine gives none, as for a bare `#DIV/0!`.
+   * The engine's full message, for example `Function name FOO not recognized.`, for visible
+   * text. It is not shortened: a parse error lists every expected token over many lines. Left
+   * out when the engine gives none, as for a bare `#DIV/0!`.
    */
   description?: string;
+
+  /**
+   * The first sentence of the message, at most 120 characters, for a screen reader: the text
+   * the builder's own hidden cell description uses, for example `Parsing error.` for `=1+`.
+   * Left out when the engine gives no message.
+   */
+  accessibleDescription?: string;
 }

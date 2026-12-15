@@ -176,7 +176,7 @@ const builder = new FormulaBuilder({ rootEl: gridRoot, adapter, formulaBarContai
 
 | Export | Kind | Summary |
 |---|---|---|
-| `cellErrorDetails` | function | Reads an engine error value into its code (`title`, for example `#NAME?`) and its message (`description`, left out when the engine gives none), or `null` when `value` is not an error. |
+| `cellErrorDetails` | function | Reads an engine error value into its code (`title`, for example `#NAME?`), its full message (`description`), and the short text for screen readers (`accessibleDescription`), or `null` when `value` is not an error. |
 | `CellErrorDetails` | interface | A formula error read for display: the error code as the title, and the engine's message. |
 | `cellErrorMessage` | function | Extracts a display message from an engine error value (`#CODE — message`), or `null` when `value` is not an error. |
 | `ErrorOptions` | interface | Error popup options. |

@@ -6,8 +6,9 @@ const ERROR_CODE_SEPARATOR = " — ";
 const BARE_ERROR_CODE = /^#\S+$/;
 
 /**
- * Reads an engine error value into its code (`title`, for example `#NAME?`) and its message
- * (`description`, left out when the engine gives none), or `null` when `value` is not an error.
+ * Reads an engine error value into its code (`title`, for example `#NAME?`), its full message
+ * (`description`), and the short text for screen readers (`accessibleDescription`), or `null`
+ * when `value` is not an error. Both texts are left out when the engine gives no message.
  *
  * @category Popups
  */
@@ -19,7 +20,16 @@ export function cellErrorDetails(value: unknown): CellErrorDetails | null {
   const errorValue = value as { value?: string; type?: string; message?: string };
   const title = errorValue.value || `#${errorValue.type ?? "ERROR"}`;
 
-  return errorValue.message ? { title, description: errorValue.message } : { title };
+  if (!errorValue.message) {
+    return { title };
+  }
+
+  const description = errorValue.message;
+  const accessibleDescription = toErrorDescription(`${title}${ERROR_CODE_SEPARATOR}${description}`);
+
+  return accessibleDescription === null
+    ? { title, description }
+    : { title, description, accessibleDescription };
 }
 
 /**

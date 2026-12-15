@@ -773,10 +773,13 @@ internally and attaches hover listeners to the grid root element.
 A host that shows formula errors in its own popup passes `showErrorPopup: false`. The builder
 then creates no `ErrorPopup`: no hover or focus popup, and no hidden description node linked
 from error cells through `aria-describedby`. The host owns both, and reads an error on demand
-with `cellErrorDetails(value)` (`{ title, description? }`: the code as the title, the full
-engine message as the description, absent when the engine gives none). `markCell()` still
-writes `data-hfe-error`, the error class, and `aria-invalid`. `popups.error` has no effect
-while the popup is off.
+with `cellErrorDetails(value)` (`{ title, description?, accessibleDescription? }`: the code as
+the title, the full engine message as the description for visible text, and the first
+sentence, from the same `toErrorDescription()` the hidden description node uses, as the
+accessible description; both texts are absent when the engine gives no message). `markCell()`
+still writes `data-hfe-error`, the error class, and `aria-invalid`. `popups.error` has no
+effect while the popup is off, and passing it logs a warning once. The option is
+construction-only.
 
 Cell error marking — calling `builder.markCell(cellEl, value)` — is done by adapters
 inside their host-specific renderers, because each host renders cells differently:

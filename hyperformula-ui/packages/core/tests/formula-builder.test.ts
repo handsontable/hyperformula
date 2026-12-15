@@ -460,6 +460,43 @@ describe("FormulaBuilder", () => {
       expect(cell.getAttribute("aria-invalid")).toBe("true");
     });
 
+    it("warns once that popups.error has no effect when false", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const options = {
+        rootEl: hostRoot,
+        showErrorPopup: false,
+        popups: { error: { showClose: true } },
+      };
+      const builders = [new FormulaBuilder(options), new FormulaBuilder(options)];
+
+      try {
+        expect(warn.mock.calls.map(([message]) => message)).toEqual([
+          "FormulaBuilder: popups.error has no effect while showErrorPopup is false",
+        ]);
+      } finally {
+        for (const owned of builders) {
+          owned.destroy();
+        }
+
+        warn.mockRestore();
+      }
+    });
+
+    it("does not warn about popups.error while the popup is shown", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const shown = new FormulaBuilder({
+        rootEl: hostRoot,
+        popups: { error: { showClose: true } },
+      });
+
+      try {
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        shown.destroy();
+        warn.mockRestore();
+      }
+    });
+
     it("still clears the mark when false", () => {
       const cell = addErrorCell(hostRoot, hostBuilder);
 
