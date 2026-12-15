@@ -540,6 +540,7 @@ export class DependencyGraph {
       this.rerouteDependents(movedVertex, existingVertex)
       this.removeVertexAndCleanupDependencies(movedVertex)
     }
+    this.addStructuralNodesToChangeSet()
   }
 
   /**
