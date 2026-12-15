@@ -2,6 +2,7 @@ export type { BarAdapterHarness } from "./barAdapter";
 export { makeBarAdapter } from "./barAdapter";
 export {
   blurEditor,
+  clickElement,
   focusEditor,
   keyUp,
   nextFrame,
