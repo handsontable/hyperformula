@@ -15,7 +15,7 @@ import {
   CellReferenceAst,
   ParserWithCaching,
 } from '../parser'
-import {ColumnRangeAst, RowRangeAst} from '../parser/Ast'
+import {ColumnRangeAst, RangeSheetReferenceType, RowRangeAst} from '../parser/Ast'
 import {ColumnAddress} from '../parser/ColumnAddress'
 import {RowAddress} from '../parser/RowAddress'
 
@@ -129,7 +129,7 @@ export abstract class Transformer implements FormulaTransformer {
   protected transformCellRangeAst(ast: CellRangeAst, formulaAddress: SimpleCellAddress): Ast {
     const newRange = this.transformCellRange(ast.start, ast.end, formulaAddress)
     if (Array.isArray(newRange)) {
-      return {...ast, start: newRange[0], end: newRange[1]}
+      return {...ast, start: newRange[0], end: newRange[1], sheetReferenceType: sheetReferenceTypeAfter(ast.sheetReferenceType, newRange[0])}
     } else if (newRange === ErrorType.REF) {
       return buildCellErrorAst(this.invalidReferenceError())
     } else {
@@ -140,7 +140,7 @@ export abstract class Transformer implements FormulaTransformer {
   protected transformColumnRangeAst(ast: ColumnRangeAst, formulaAddress: SimpleCellAddress): Ast {
     const newRange = this.transformColumnRange(ast.start, ast.end, formulaAddress)
     if (Array.isArray(newRange)) {
-      return {...ast, start: newRange[0], end: newRange[1]}
+      return {...ast, start: newRange[0], end: newRange[1], sheetReferenceType: sheetReferenceTypeAfter(ast.sheetReferenceType, newRange[0])}
     } else if (newRange === ErrorType.REF) {
       return buildCellErrorAst(this.invalidReferenceError())
     } else {
@@ -151,7 +151,7 @@ export abstract class Transformer implements FormulaTransformer {
   protected transformRowRangeAst(ast: RowRangeAst, formulaAddress: SimpleCellAddress): Ast {
     const newRange = this.transformRowRange(ast.start, ast.end, formulaAddress)
     if (Array.isArray(newRange)) {
-      return {...ast, start: newRange[0], end: newRange[1]}
+      return {...ast, start: newRange[0], end: newRange[1], sheetReferenceType: sheetReferenceTypeAfter(ast.sheetReferenceType, newRange[0])}
     } else if (newRange === ErrorType.REF) {
       return buildCellErrorAst(this.invalidReferenceError())
     } else {
@@ -168,4 +168,12 @@ export abstract class Transformer implements FormulaTransformer {
   protected abstract transformColumnRange(start: ColumnAddress, end: ColumnAddress, formulaAddress: SimpleCellAddress): [ColumnAddress, ColumnAddress] | ErrorType.REF | false
 
   protected abstract fixNodeAddress(address: SimpleCellAddress): SimpleCellAddress
+}
+
+/**
+ * The sheet reference type of a range after a transformation. A range that had no sheet name and gets one names it at
+ * its start, as in `Sheet1!A1:B2`; the parser's cache and the unparser read the sheet only through this type.
+ */
+function sheetReferenceTypeAfter(type: RangeSheetReferenceType, newStart: CellAddress | ColumnAddress | RowAddress): RangeSheetReferenceType {
+  return type === RangeSheetReferenceType.RELATIVE && newStart.sheet !== undefined ? RangeSheetReferenceType.START_ABSOLUTE : type
 }
