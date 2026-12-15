@@ -780,10 +780,13 @@ inside their host-specific renderers, because each host renders cells differentl
 
 `markCell` writes `cellErrorMessage(value, describeType)`: the error's code, then ` — ` and the
 engine's message. An error the engine gives no message gets the `errorTypeDescription` phrase
-for its error type instead (`CYCLE` → `Circular reference.`), so the tooltip, the cell's
-description and the commit announcement never show the bare code alone, which would only repeat
+for its error type instead (`REF` → `Invalid reference.`), so the tooltip, the cell's
+description and the commit announcement do not show the bare code alone, which would only repeat
 the cell. The phrase is keyed by the engine's type, not by the code, because the code is
-translated (`#CYKL!` in Polish). A type the phrase returns `null` for keeps the bare code.
+translated (`#CYKL!` in Polish). A type the phrase returns `null` for keeps the bare code. The
+default has no `CYCLE` entry: the engine gives a circular reference its own message, and a
+`#CYCLE!` typed as a value is not one. With an engine older than that message, a circular
+reference shows the bare code too.
 `cellErrorMessage` called without `describeType` keeps the bare code too.
 
 `markCell` also keeps the tooltip in step with the mark, through `ErrorPopup.syncCell(cell,
@@ -802,8 +805,8 @@ makes one pass over the existing `[data-hfe-error]` elements on `attach()`. For 
 with a non-empty `data-hfe-error`, it takes the message body after ` — `, cut to its first
 sentence of at most 120 characters (`toErrorDescription` in `cellError.ts`; a parse error's list
 of expected tokens is dropped). The code is left out because the cell shows it, so it is the
-cell's accessible name already. A bare code with no body (`#SPILL!` without a message, or any
-code when `errorTypeDescription` returns `null`) gets no description. A host
+cell's accessible name already. A bare code with no body (`#SPILL!` without a message, a typed
+`#CYCLE!`, or any code when `errorTypeDescription` returns `null`) gets no description. A host
 message passed to `setCellError` without a code (`Value must be positive.`) is cut the same way
 from its start. It finds or
 creates one `<span id="hfe-error-<n>-description-<k>" hidden>` per distinct text in the popup

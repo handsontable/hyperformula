@@ -1,5 +1,8 @@
 import type { Phrases } from "./types";
 
+// No CYCLE entry: the engine gives the #CYCLE! of a circular reference its own message, so only a
+// typed #CYCLE! reaches this table, and that is not a circular reference. With an engine older
+// than that message, a circular reference shows the bare code too.
 const ERROR_TYPE_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["DIV_BY_ZERO", "Division by zero."],
   ["NA", "The value is not available."],
@@ -7,7 +10,6 @@ const ERROR_TYPE_DESCRIPTIONS: ReadonlyMap<string, string> = new Map([
   ["NUM", "Invalid number."],
   ["REF", "Invalid reference."],
   ["VALUE", "Wrong type of argument."],
-  ["CYCLE", "Circular reference."],
   ["ERROR", "An error occurred."],
   ["CALC", "Calculation error."],
   ["LIC", "License key problem."],

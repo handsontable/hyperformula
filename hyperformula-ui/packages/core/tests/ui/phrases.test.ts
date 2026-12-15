@@ -9,8 +9,8 @@ describe("DEFAULT_PHRASES.cellError", () => {
   });
 
   it("ends with the message's own full stop when the message ends with one", () => {
-    expect(DEFAULT_PHRASES.cellError("A1", "#CYCLE! — Circular reference.")).toBe(
-      "Error in A1: #CYCLE! — Circular reference.",
+    expect(DEFAULT_PHRASES.cellError("A1", "#REF! — Invalid reference.")).toBe(
+      "Error in A1: #REF! — Invalid reference.",
     );
   });
 
@@ -31,12 +31,15 @@ describe("DEFAULT_PHRASES.errorTypeDescription", () => {
     ["NUM", "Invalid number."],
     ["REF", "Invalid reference."],
     ["VALUE", "Wrong type of argument."],
-    ["CYCLE", "Circular reference."],
     ["ERROR", "An error occurred."],
     ["CALC", "Calculation error."],
     ["LIC", "License key problem."],
   ])("describes the %s error type", (errorType, description) => {
     expect(DEFAULT_PHRASES.errorTypeDescription(errorType)).toBe(description);
+  });
+
+  it("has no description for the CYCLE error type", () => {
+    expect(DEFAULT_PHRASES.errorTypeDescription("CYCLE")).toBe(null);
   });
 
   it("has no description for an unknown error type", () => {

@@ -80,7 +80,7 @@ export interface Phrases {
 
   /**
    * Description shown after the code of an error that carries no message, by the engine's error
-   * type (`"CYCLE"`, `"REF"`); `null` leaves the bare code.
+   * type (`"REF"`, `"NUM"`); `null` leaves the bare code.
    */
   errorTypeDescription: (errorType: string) => string | null;
 }

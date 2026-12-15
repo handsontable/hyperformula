@@ -364,9 +364,17 @@ describe("FormulaBuilder", () => {
     it("describes a HyperFormula error that has no message by its type", () => {
       const cell = document.createElement("td");
 
+      builder.markCell(cell, { type: "NUM", value: "#NUM!" });
+
+      expect(cell.dataset.hfeError).toBe("#NUM! — Invalid number.");
+    });
+
+    it("keeps the bare code for a typed #CYCLE!, which has no message", () => {
+      const cell = document.createElement("td");
+
       builder.markCell(cell, { type: "CYCLE", value: "#CYCLE!" });
 
-      expect(cell.dataset.hfeError).toBe("#CYCLE! — Circular reference.");
+      expect(cell.dataset.hfeError).toBe("#CYCLE!");
     });
 
     it("keeps the bare code for an error type that has no description", () => {
@@ -929,14 +937,14 @@ describe("FormulaBuilder", () => {
         adapter,
         hyperformula: engine as never,
         onCommit: () => {
-          engine.setCellValue(0, 0, { type: "CYCLE", value: "#CYCLE!" });
+          engine.setCellValue(0, 0, { type: "VALUE", value: "#VALUE!" });
         },
         phrases: { cellError: (cellAddress, message) => `${cellAddress}: ${message}` },
       });
       scoped.openEditor(mount, "=A1");
       press(mount, "Enter");
 
-      expect(liveRegionText()).toBe("A1: #CYCLE! — Circular reference.");
+      expect(liveRegionText()).toBe("A1: #VALUE! — Wrong type of argument.");
     });
 
     it("appends a dependent-error count when the commit breaks other cells", () => {
