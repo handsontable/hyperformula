@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added `TEXTBEFORE` and `TEXTAFTER`, which return the text before or after a delimiter, and `TEXTSPLIT`, which splits text into rows and columns. `TEXTSPLIT` spills only when every argument but `pad_with` is a constant, because result dimensions are determined before evaluation. [#1792](https://github.com/handsontable/hyperformula/pull/1792)
 - Added the `SORTBY`, `XMATCH` and `LOOKUP` functions. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
 - Added the `TOROW` and `TOCOL` dynamic-array functions. [#1828](https://github.com/handsontable/hyperformula/pull/1828)
+- Added the `MUNIT`, `MDETERM` and `MINVERSE` matrix functions: the identity matrix, the determinant and the inverse of a square matrix. [#1817](https://github.com/handsontable/hyperformula/pull/1817)
 - Added the `arrayFunctionResultOverwritesData` configuration option (default `false`), which lets an array function's result overwrite the occupied cells it spills onto instead of returning a `#SPILL!` error. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 
 ### Fixed
@@ -32,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed `moveCells`, and `cut` followed by `paste`, throwing an error after moving cells that include an empty one to another sheet, which also left nothing to undo. [#1951](https://github.com/handsontable/hyperformula/pull/1951)
 - Fixed the `ERF` function losing precision near zero and the `ERFC` function losing it for large arguments, which also corrected `NORM.INV`, `NORM.S.INV` and `LOGNORM.INV` in the tails (e.g. `=NORM.S.INV(1e-20)` now returns `-9.2623400898` instead of `-9.1468519416`). [#1795](https://github.com/handsontable/hyperformula/pull/1795)
 - Fixed `ROW`, `COLUMN` and `SHEET` keeping their old result after `moveCells`, or `cut` followed by `paste`, moved the cell they point at, and `FORMULATEXT` keeping the old text of a formula whose references moved. [#1959](https://github.com/handsontable/hyperformula/pull/1959)
+- Fixed `SEQUENCE` returning `#VALUE!` for a number of rows or columns written in parentheses: `=SEQUENCE((3))` now returns 1, 2 and 3 in one column instead of `#VALUE!`. [#1817](https://github.com/handsontable/hyperformula/pull/1817)
 - Fixed `MATCH` returning a stale position with `useColumnIndex: true` after `undo()` restored an array formula whose spill range is smaller than that of the formula it replaced. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 - Fixed `undo()` leaving an array formula in the sheet after a single `setCellContents()` call that entered the formula and also wrote into its spill range. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 - Fixed a range formula, such as `=SUM(A1:A3)`, returning a stale value or an error after an array formula that spilled into its cells was replaced, cleared, or undone. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
