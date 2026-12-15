@@ -95,8 +95,9 @@ export interface FormulaBuilderOptions
   /**
    * Shows the builder's error popup on hover or focus of an error cell, and links each error
    * cell to a hidden description of its error through `aria-describedby`. Set `false` when the
-   * host grid shows formula errors itself: the host then owns the popup and the cell's
-   * accessible description, and can read an error with `cellErrorDetails()`.
+   * host grid shows formula errors itself: `false` removes only the error popup and the cell's
+   * accessible description, which the host then provides, reading an error with
+   * `cellErrorDetails()`. The builder still announces errors on commit, and
    * {@link FormulaBuilder.markCell} still writes the error mark, class, and `aria-invalid`.
    * While `false`, `popups.error` has no effect, and passing it logs a warning once.
    * Construction-only.

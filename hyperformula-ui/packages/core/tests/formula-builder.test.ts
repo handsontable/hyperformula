@@ -1031,6 +1031,26 @@ describe("FormulaBuilder", () => {
       expect(liveRegionText()).toBe("Error in A1: #N/A — value not found.");
     });
 
+    it("still announces a commit error when showErrorPopup is false", () => {
+      scoped = new FormulaBuilder({
+        rootEl: host,
+        adapter,
+        hyperformula: engine as never,
+        showErrorPopup: false,
+        onCommit: () => {
+          engine.setCellValue(0, 0, {
+            type: "NAME",
+            value: "#NAME?",
+            message: "Function name BAR not recognized",
+          });
+        },
+      });
+      scoped.openEditor(mount, "=BAR()");
+      press(mount, "Enter");
+
+      expect(liveRegionText()).toBe("Error in A1: #NAME? — Function name BAR not recognized.");
+    });
+
     it("appends a dependent-error count when the commit breaks other cells", () => {
       commitViaEditor("=1/0", () => {
         engine.setCellValue(0, 0, {
