@@ -217,6 +217,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
         {argumentType: FunctionArgumentType.STRING, optionalArg: true}
       ],
       doesNotNeedArgumentsToBeComputed: true,
+      isDependentOnSheetStructureChange: true,
       vectorizationForbidden: true,
     },
     'SHEETS': {
