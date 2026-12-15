@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {SimpleCellAddress} from '../../Cell'
@@ -24,7 +24,6 @@ export interface AddressMappingAddSheetOptions {
 
 export interface AddressMappingGetCellOptions {
   throwIfSheetNotExists?: boolean,
-  throwIfCellNotExists?: boolean,
 }
 
 /**
@@ -56,13 +55,7 @@ export class AddressMapping {
       return undefined
     }
 
-    const cell = sheetMapping.getCell(address)
-
-    if (!cell && options.throwIfCellNotExists) {
-      throw Error('Vertex for address missing in AddressMapping')
-    }
-
-    return cell
+    return sheetMapping.getCell(address)
   }
 
   /**

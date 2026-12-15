@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {CellError, CellValueTypeOrd, ErrorType, getCellValueType} from '../Cell'
@@ -216,20 +216,34 @@ export class ArithmeticHelper {
     return this.coerceToMaybeNumber(arg) ?? new CellError(ErrorType.VALUE, ErrorMessage.NumberCoercion)
   }
 
+  /**
+   * Coerces a scalar to a number like coerceScalarToNumberOrError, except that a boolean or the empty text is #VALUE!.
+   * Numbers, dates, numeric text and empty cells are accepted; an error is returned as it is.
+   */
+  public coerceScalarToNumberRejectingBooleans(arg: InternalScalarValue): ExtendedNumber | CellError {
+    if (typeof arg === 'boolean' || arg === '') {
+      return new CellError(ErrorType.VALUE, ErrorMessage.NumberCoercion)
+    }
+    return this.coerceScalarToNumberOrError(arg)
+  }
+
   public coerceToMaybeNumber(arg: InternalScalarValue): Maybe<ExtendedNumber> {
     return this.coerceNonDateScalarToMaybeNumber(arg) ?? (
       typeof arg === 'string' ? this.dateTimeHelper.dateStringToDateNumber(arg) : undefined
     )
   }
 
+  /**
+   * Coerces a scalar value to a number for use in arithmetic and numeric aggregation, without
+   * attempting date-string parsing (see {@link coerceToMaybeNumber} for that extra step).
+   *
+   * A blank cell (`EmptyValue`) reads as `0`. An empty string is text, so like any non-numeric
+   * string it returns `undefined`.
+   */
   public coerceNonDateScalarToMaybeNumber(arg: InternalScalarValue): Maybe<ExtendedNumber> {
     if (arg === EmptyValue) {
       return 0
     } else if (typeof arg === 'string') {
-      if (arg === '') {
-        return 0
-      }
-
       const maybePercentNumber = this.coerceStringToMaybePercentNumber(arg)
       if (maybePercentNumber !== undefined) {
         return maybePercentNumber
@@ -311,7 +325,9 @@ export class ArithmeticHelper {
         if (arr instanceof CellError) {
           return arr
         } else {
-          expandedVals.push(...arr)
+          for (const value of arr) {
+            expandedVals.push(value)
+          }
         }
       } else {
         expandedVals.push(val)
@@ -505,8 +521,10 @@ export class ArithmeticHelper {
         const arr = rangeFn(val.valuesFromTopLeftCorner())
         if (arr instanceof CellError) {
           return arr
-        } else {
-          expandedVals.push(...arr)
+        }
+        // A loop rather than push(...arr): spreading a large range as arguments exceeds the call stack.
+        for (const value of arr) {
+          expandedVals.push(value)
         }
       } else {
         expandedVals.push(val)
@@ -808,6 +826,19 @@ function inferExtendedNumberTypeMultiplicative(leftArg: ExtendedNumber, rightArg
 
 export function forceNormalizeString(str: string): string {
   return normalizeString(str.toLowerCase(), 'nfd').replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
+ * Returns a key that orders strings as the sorted-data lookups compare them: letter case is ignored, and a letter
+ * with an accent sorts right after the same letter without it, so `e` < `é` < `f`. Two strings get the same key only
+ * when they differ in letter case alone.
+ *
+ * The key is the string without case and accents, then a NUL character, then the lower-case string, so comparing
+ * keys compares the strings without accents first and breaks ties by the accents.
+ */
+export function collationKey(str: string): string {
+  const lowerCase = normalizeString(str.toLowerCase(), 'nfd')
+  return lowerCase.replace(/[\u0300-\u036f]/g, '') + '\u0000' + lowerCase
 }
 
 export function coerceRangeToScalar(arg: SimpleRangeValue, state: InterpreterState): Maybe<InternalScalarValue> {

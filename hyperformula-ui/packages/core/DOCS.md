@@ -183,7 +183,7 @@ const builder = new FormulaBuilder({ rootEl: gridRoot, adapter, formulaBarContai
 | `PopupsOptions` | interface | Popup options bag on `FormulaBuilderOptions`: the top-level `showClose` is the shared default, overridable per popup. |
 | `setCellError` | function | Marks (`message`) or clears (`null`) a cell element's error state — class, data attribute, and `aria-invalid`. |
 | `SuggestionItem` | interface | One autocomplete row: a function name or (`kind: "named"`) a named expression. |
-| `SuggestionsAriaState` | interface | ARIA combobox state the suggestions popup reports so the host input can mirror it. |
+| `SuggestionsAriaState` | interface | Listbox state the suggestions popup reports so the host input can point at it. |
 | `SuggestionsHandlers` | interface | Callbacks the suggestions popup invokes on selection, explicit close, and ARIA changes. |
 | `SuggestionsOptions` | interface | Autocomplete popup options. |
 

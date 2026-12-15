@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {FunctionDoc} from '../FunctionDescription'
@@ -25,6 +25,20 @@ export const LOOKUP_AND_REFERENCE_DOCS: Record<string, FunctionDoc> = {
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=CHOOSE(2, "apple", "banana", "cherry")', '=CHOOSE(1, A1, A2, A3)'],
   },
+  CHOOSECOLS: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns specified columns from an array.',
+    parameters: [{name: 'array', description: 'The array or range containing the columns to return.'}, {name: 'col_num1', description: 'The first column to return. Positive values count from the left and negative values count from the right. Further column indexes can be passed as additional arguments.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=CHOOSECOLS(A1:E5, 1, 3, 5)', '=CHOOSECOLS(A1:D5, -1, -2)'],
+  },
+  CHOOSEROWS: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns specified rows from an array.',
+    parameters: [{name: 'array', description: 'The array or range containing the rows to return.'}, {name: 'row_num1', description: 'The first row to return. Positive values count from the top and negative values count from the bottom. Further row indexes can be passed as additional arguments.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=CHOOSEROWS(A1:E5, 1, 3, 5)', '=CHOOSEROWS(A1:D5, -1, -2)'],
+  },
   COLUMN: {
     category: 'Lookup and reference',
     shortDescription: 'Returns column number of a given reference or formula reference if argument not provided.',
@@ -38,6 +52,20 @@ export const LOOKUP_AND_REFERENCE_DOCS: Record<string, FunctionDoc> = {
     parameters: [{name: 'array', description: 'The range whose number of columns is counted.'}],
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=COLUMNS(A1:C5)', '=COLUMNS(A1:F1)'],
+  },
+  DROP: {
+    category: 'Lookup and reference',
+    shortDescription: 'Removes specified rows or columns from the beginning or end of an array.',
+    parameters: [{name: 'array', description: 'The array or range from which to remove rows or columns.'}, {name: 'rows', description: 'The number of rows to remove; a negative value removes rows from the end. Zero or an empty argument removes no rows.'}, {name: 'columns', description: 'The number of columns to remove; a negative value removes columns from the end. When omitted, empty, or zero, no columns are removed.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=DROP(A1:C5, 2)', '=DROP(A1:C5, -1, -1)', '=DROP(A1:C5, , 1)'],
+  },
+  EXPAND: {
+    category: 'Lookup and reference',
+    shortDescription: 'Expands an array to the given numbers of rows and columns, filling the added cells with a pad value.',
+    parameters: [{name: 'array', description: 'The array or range to expand.'}, {name: 'rows', description: 'The number of rows of the result, truncated to an integer. A value smaller than the number of rows of array returns #VALUE!, and more than 1,048,576 rows return #NUM!. An empty argument keeps the number of rows of array. The size must be resolvable at parse time, so use a literal (e.g. 3); a cell reference or formula yields a #VALUE! error whenever the result would span more than one cell.'}, {name: 'columns', description: 'The number of columns of the result, truncated to an integer; a value smaller than the number of columns of array returns #VALUE!. When omitted or empty, the number of columns of array is kept. Like rows, it must be resolvable at parse time.'}, {name: 'pad_with', description: 'The value of the added cells; #N/A when omitted, blank when empty. An array or a range returns #VALUE!.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=EXPAND(A1:B2, 3, 3)', '=EXPAND(A1:B2, 4, , 0)', '=EXPAND(A1, 2, 2, "-")'],
   },
   FILTER: {
     category: 'Lookup and reference',
@@ -76,10 +104,17 @@ export const LOOKUP_AND_REFERENCE_DOCS: Record<string, FunctionDoc> = {
   },
   INDEX: {
     category: 'Lookup and reference',
-    shortDescription: 'Returns the contents of a cell specified by row and column number. The column number is optional and defaults to 1.',
-    parameters: [{name: 'range', description: 'The range from which a value is returned.'}, {name: 'row', description: 'The row number within range (counting from 1) of the value to return.'}, {name: 'column', description: 'The column number within range (counting from 1) of the value to return. Defaults to 1 when omitted.'}],
+    shortDescription: 'Returns the value at a given row and column of a range or array. A row or column number of 0 returns the whole column or row.',
+    parameters: [{name: 'range', description: 'The range or array from which a value is returned.'}, {name: 'row', description: 'The row number within range (counting from 1) of the value to return; 0 returns the whole column.'}, {name: 'column', description: 'The column number within range (counting from 1) of the value to return; 0 returns the whole row. When omitted, row counts along a one-row or one-column range.'}, {name: 'area', description: 'The area of range to use. Must be 1, because range is a single area.'}],
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
-    examples: ['=INDEX(A1:C10, 2, 3)', '=INDEX(A1:A10, 5)'],
+    examples: ['=INDEX(A1:C10, 2, 3)', '=INDEX(A1:A10, 5)', '=SUM(INDEX(A1:C10, 0, 2))'],
+  },
+  LOOKUP: {
+    category: 'Lookup and reference',
+    shortDescription: 'Finds the largest value that is not greater than lookup_value and returns the item at the same position of result_vector, or of the last row or column of lookup_vector when result_vector is omitted.',
+    parameters: [{name: 'lookup_value', description: 'The value to search for; only items of the same type (number, text or boolean) are considered.'}, {name: 'lookup_vector', description: 'The row or column to search, assumed to be sorted in ascending order. A two-dimensional range is searched along its first row when it is wider than it is tall, and along its first column otherwise.'}, {name: 'result_vector', description: 'The row or column that the result is returned from, starting at its first cell. When omitted, the result comes from the last row or column of lookup_vector.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=LOOKUP(5, A1:A10, B1:B10)', '=LOOKUP("apple", A1:B10)'],
   },
   MATCH: {
     category: 'Lookup and reference',
@@ -121,12 +156,47 @@ export const LOOKUP_AND_REFERENCE_DOCS: Record<string, FunctionDoc> = {
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=SORT(A1:A10)', '=SORT(A1:B10, 2, -1)'],
   },
+  SORTBY: {
+    category: 'Lookup and reference',
+    shortDescription: 'Sorts the rows or columns of an array by the values of one or more other arrays.',
+    parameters: [{name: 'array', description: 'The range or array whose rows (or columns) are reordered.'}, {name: 'by_array1', description: 'The single column (or row) of sort keys, with as many entries as array has rows (or columns). Ties keep their input order. Further pairs of by_array and sort_order can be passed as additional arguments; they break the ties of the preceding keys.'}, {name: 'sort_order1', description: '1 (default) sorts by_array1 in ascending order; -1 sorts in descending order. Errors among the keys come after every value in ascending order and before every value in descending order. Empty cells among the keys always stay last.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=SORTBY(A1:A10, B1:B10)', '=SORTBY(A1:B10, C1:C10, -1, D1:D10, 1)'],
+  },
+  TAKE: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns specified rows or columns from the beginning or end of an array.',
+    parameters: [{name: 'array', description: 'The array or range from which to take rows or columns.'}, {name: 'rows', description: 'The number of rows to take; a negative value takes rows from the end. An empty argument keeps all rows.'}, {name: 'columns', description: 'The number of columns to take; a negative value takes columns from the end. When omitted or empty, all columns are kept.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=TAKE(A1:C5, 2)', '=TAKE(A1:C5, -2, -1)', '=TAKE(A1:C5, , 2)'],
+  },
+  TOCOL: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns the elements of an array in a single column.',
+    parameters: [{name: 'array', description: 'The array or range to return as a column.'}, {name: 'ignore', description: 'Which elements to leave out: 0 (default) keeps every element, 1 skips blank cells, 2 skips errors, 3 skips blank cells and errors. Truncated to an integer; any other value returns #VALUE!. When elements are skipped, the result still takes one cell per element of array, and the unused cells at its end stay blank.'}, {name: 'scan_by_column', description: 'FALSE (default) reads array row by row, TRUE reads it column by column.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=TOCOL(A1:C3)', '=TOCOL(A1:C3, 1)', '=TOCOL(A1:C3, 0, TRUE())'],
+  },
+  TOROW: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns the elements of an array in a single row.',
+    parameters: [{name: 'array', description: 'The array or range to return as a row.'}, {name: 'ignore', description: 'Which elements to leave out: 0 (default) keeps every element, 1 skips blank cells, 2 skips errors, 3 skips blank cells and errors. Truncated to an integer; any other value returns #VALUE!. When elements are skipped, the result still takes one cell per element of array, and the unused cells at its end stay blank.'}, {name: 'scan_by_column', description: 'FALSE (default) reads array row by row, TRUE reads it column by column.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=TOROW(A1:C3)', '=TOROW(A1:C3, 1)', '=TOROW(A1:C3, 0, TRUE())'],
+  },
   TRANSPOSE: {
     category: 'Lookup and reference',
     shortDescription: 'Transposes the rows and columns of an array.',
     parameters: [{name: 'array', description: 'The range of cells whose rows and columns are swapped in the returned array.'}],
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=TRANSPOSE(A1:C2)', '=TRANSPOSE(A1:A5)'],
+  },
+  TRIMRANGE: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns a range without the blank rows and columns at its edges. The result takes up the size of the range, or of its sheet\'s used area for a whole column or row; the cells the result does not fill stay blank.',
+    parameters: [{name: 'range', description: 'The range or array to trim. In a range, a cell is blank only when it is empty, so a formula is kept even when its value is blank; in an array, an element is blank when it has no value. When every row or column is trimmed away, the result is a REF error.'}, {name: 'trim_rows', description: 'Which blank rows to remove: 0 none, 1 leading, 2 trailing, 3 both. Any other value is a VALUE error. When omitted or empty, 3.'}, {name: 'trim_cols', description: 'Which blank columns to remove, with the same codes as trim_rows. When omitted or empty, 3.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=TRIMRANGE(A1:C10)', '=TRIMRANGE(A1:C10, 2, 0)', '=TRIMRANGE(A1:C10, , 1)'],
   },
   UNIQUE: {
     category: 'Lookup and reference',
@@ -149,11 +219,32 @@ export const LOOKUP_AND_REFERENCE_DOCS: Record<string, FunctionDoc> = {
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=VSTACK(A1:B2, A3:B4)', '=VSTACK(A1:C1, A2:C2)'],
   },
+  WRAPCOLS: {
+    category: 'Lookup and reference',
+    shortDescription: 'Wraps a row or column of values into columns of a given length.',
+    parameters: [{name: 'vector', description: 'The row or column of values to wrap. A two-dimensional range or array returns #VALUE!.'}, {name: 'wrap_count', description: 'The number of values in each column, truncated to an integer; a value below 1 returns #NUM!. A value at least the length of vector returns vector in one column. It must be resolvable at parse time, so use a literal (e.g. 3); a cell reference or formula yields a #VALUE! error whenever the result would span more than one cell.'}, {name: 'pad_with', description: 'The value that fills the rest of the last column; #N/A when omitted or empty.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=WRAPCOLS(A1:G1, 3)', '=WRAPCOLS(A1:A7, 3, 0)'],
+  },
+  WRAPROWS: {
+    category: 'Lookup and reference',
+    shortDescription: 'Wraps a row or column of values into rows of a given length.',
+    parameters: [{name: 'vector', description: 'The row or column of values to wrap. A two-dimensional range or array returns #VALUE!.'}, {name: 'wrap_count', description: 'The number of values in each row, truncated to an integer; a value below 1 returns #NUM!. A value at least the length of vector returns vector in one row. It must be resolvable at parse time, so use a literal (e.g. 3); a cell reference or formula yields a #VALUE! error whenever the result would span more than one cell.'}, {name: 'pad_with', description: 'The value that fills the rest of the last row; #N/A when omitted or empty.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=WRAPROWS(A1:G1, 3)', '=WRAPROWS(A1:A7, 3, 0)'],
+  },
   XLOOKUP: {
     category: 'Lookup and reference',
     shortDescription: 'Searches for a key in a range and returns the item corresponding to the match it finds. If no match exists, then XLOOKUP can return the closest (approximate) match.',
     parameters: [{name: 'lookup_value', description: 'The value to search for in lookup_array.'}, {name: 'lookup_array', description: 'The single row or column of cells to search.'}, {name: 'return_array', description: 'The range that values are returned from once a match is found; it must align in size with lookup_array.'}, {name: 'if_not_found', description: 'The value returned when no match is found. Defaults to the #N/A error.'}, {name: 'match_mode', description: '0 (default) for an exact match, -1 for an exact match or the next smaller item, 1 for an exact match or the next larger item, or 2 for a wildcard match.'}, {name: 'search_mode', description: '1 (default) searches from first to last, -1 searches from last to first, and 2 or -2 perform a binary search on ascending- or descending-sorted data respectively.'}],
     documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
     examples: ['=XLOOKUP("apple", A1:A10, B1:B10)', '=XLOOKUP(5, A1:A10, B1:B10, "not found")'],
+  },
+  XMATCH: {
+    category: 'Lookup and reference',
+    shortDescription: 'Returns the relative position of an item in a single row or column that matches a specified value.',
+    parameters: [{name: 'lookup_value', description: 'The value to search for in lookup_array.'}, {name: 'lookup_array', description: 'The single row or column of cells to search.'}, {name: 'match_mode', description: '0 (default) for an exact match, -1 for an exact match or the next smaller item, 1 for an exact match or the next larger item, or 2 for a wildcard match.'}, {name: 'search_mode', description: '1 (default) searches from first to last, -1 searches from last to first, and 2 or -2 perform a binary search on ascending- or descending-sorted data respectively.'}],
+    documentationUrl: 'https://hyperformula.handsontable.com/docs/guide/built-in-functions.html',
+    examples: ['=XMATCH(5, A1:A10)', '=XMATCH("ap*", A1:A10, 2, -1)'],
   },
 }

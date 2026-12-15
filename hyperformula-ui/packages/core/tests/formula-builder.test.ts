@@ -370,6 +370,30 @@ describe("FormulaBuilder", () => {
       expect(cell.dataset.hfeError).toBeUndefined();
       expect(cell.classList.contains(CN.cellError)).toBe(false);
     });
+
+    it("closes the error tooltip when the cell it points at is cleared", () => {
+      const cell = document.createElement("td");
+      rootEl.appendChild(cell);
+      builder.markCell(cell, { type: "DIV_BY_ZERO", value: "#DIV/0!" });
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(document.body.querySelector<HTMLElement>(sel(CN.errorPopup))?.hidden).toBe(false);
+
+      builder.markCell(cell, 4);
+
+      expect(document.body.querySelector<HTMLElement>(sel(CN.errorPopup))?.hidden).toBe(true);
+      expect(cell.getAttribute("aria-errormessage")).toBeNull();
+    });
+
+    it("keeps the error tooltip open when a repaint leaves the error unchanged", () => {
+      const cell = document.createElement("td");
+      rootEl.appendChild(cell);
+      builder.markCell(cell, { type: "DIV_BY_ZERO", value: "#DIV/0!" });
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+      builder.markCell(cell, { type: "DIV_BY_ZERO", value: "#DIV/0!" });
+
+      expect(document.body.querySelector<HTMLElement>(sel(CN.errorPopup))?.hidden).toBe(false);
+    });
   });
 
   describe("destroy", () => {
@@ -1103,6 +1127,30 @@ describe("FormulaBuilder document and portal parent", () => {
     expect(shadow.getElementById(errorPopup?.id ?? "")).toBe(errorPopup);
 
     builder.destroy();
+  });
+
+  it("keeps a marked cell's error description in the shadow root, so its id resolves from the cell", async () => {
+    const shadow = shadowHost();
+    const rootEl = document.createElement("div");
+    const cell = document.createElement("td");
+
+    rootEl.appendChild(cell);
+    shadow.append(rootEl);
+
+    const builder = new FormulaBuilder({ rootEl, portalParent: shadow });
+
+    builder.markCell(cell, { type: "REF", value: "#REF!", message: "Invalid reference." });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    const id = cell.getAttribute("aria-describedby") ?? "";
+
+    expect(shadow.getElementById(id)?.textContent).toBe("Invalid reference.");
+    expect(document.getElementById(id)).toBeNull();
+
+    builder.destroy();
+
+    expect(cell.hasAttribute("aria-describedby")).toBe(false);
+    expect(shadow.getElementById(id)).toBeNull();
   });
 
   it("resolves container selectors inside the portal parent's shadow root", () => {

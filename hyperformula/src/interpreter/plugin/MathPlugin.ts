@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {CellError, ErrorType} from '../../Cell'
@@ -37,6 +37,20 @@ export class MathPlugin extends FunctionPlugin implements FunctionPluginTypechec
       parameters: [
         {argumentType: FunctionArgumentType.NUMBER, minValue: 0},
         {argumentType: FunctionArgumentType.NUMBER, minValue: 0}
+      ]
+    },
+    'PERMUT': {
+      method: 'permut',
+      parameters: [
+        {argumentType: FunctionArgumentType.NUMBER, minValue: 0},
+        {argumentType: FunctionArgumentType.NUMBER, minValue: 0}
+      ]
+    },
+    'PERMUTATIONA': {
+      method: 'permutationa',
+      parameters: [
+        {argumentType: FunctionArgumentType.NUMBER, minValue: 0},
+        {argumentType: FunctionArgumentType.NUMBER}
       ]
     },
     'GCD': {
@@ -163,6 +177,35 @@ export class MathPlugin extends FunctionPlugin implements FunctionPluginTypechec
           return 1
         }
         return combin(n + m - 1, m)
+      }
+    )
+  }
+
+  public permut(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
+    return this.runFunction(ast.args, state, this.metadata('PERMUT'),
+      (n: number, k: number) => {
+        n = Math.trunc(n)
+        k = Math.trunc(k)
+        if (k > n) {
+          return new CellError(ErrorType.NUM, ErrorMessage.WrongOrder)
+        }
+        let ret = 1
+        for (let i = 0; i < k && Number.isFinite(ret); i++) {
+          ret *= n - i
+        }
+        return Number.isFinite(ret) ? ret : new CellError(ErrorType.NUM, ErrorMessage.NaN)
+      }
+    )
+  }
+
+  public permutationa(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
+    return this.runFunction(ast.args, state, this.metadata('PERMUTATIONA'),
+      (n: number, k: number) => {
+        if (k <= -1) {
+          return new CellError(ErrorType.NUM, ErrorMessage.ValueSmall)
+        }
+        const ret = Math.pow(Math.trunc(n), Math.trunc(k))
+        return Number.isFinite(ret) ? ret : new CellError(ErrorType.NUM, ErrorMessage.NaN)
       }
     )
   }

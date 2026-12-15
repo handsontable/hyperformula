@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { FunctionSignature } from "../../../src/engine/types";
 import { CN } from "../../../src/theme/classNames";
 import { DEFAULT_PHRASES } from "../../../src/ui/phrases";
@@ -184,6 +184,45 @@ describe("FunctionHelpPopup rendering", () => {
     help.destroy();
   });
 
+  it("exposes the focusable body as a region named by the signature", () => {
+    const help = makeHelp();
+
+    help.show(SIGNATURE, 0, ANCHOR);
+
+    const body = document.body.querySelector(sel(CN.fnHelpBody));
+    const signatureRow = document.body.querySelector(sel(CN.fnHelpSignature));
+    const labelledBy = body?.getAttribute("aria-labelledby");
+
+    expect(body?.getAttribute("role")).toBe("region");
+    expect(signatureRow?.id).toBeTruthy();
+    expect(labelledBy).toBe(signatureRow?.id);
+    expect(labelledBy ? document.getElementById(labelledBy)?.textContent : null).toBe(
+      "SUM(value1, [value2, ...])",
+    );
+
+    help.destroy();
+  });
+
+  it("gives each popup its own signature id", () => {
+    const help = makeHelp();
+    const otherHelp = makeHelp();
+
+    onTestFinished(() => {
+      help.destroy();
+      otherHelp.destroy();
+    });
+    help.show(SIGNATURE, 0, ANCHOR);
+    otherHelp.show(SIGNATURE, 0, ANCHOR);
+
+    const ids = Array.from(
+      document.body.querySelectorAll(sel(CN.fnHelpSignature)),
+      (row) => row.id,
+    );
+
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it("keeps an empty body out of the tab order", () => {
     const help = makeHelp();
     const minimal: FunctionSignature = { name: "NOW", params: [], repeatLast: 0 };
@@ -193,6 +232,8 @@ describe("FunctionHelpPopup rendering", () => {
     const body = document.body.querySelector(sel(CN.fnHelpBody));
 
     expect(body?.hasAttribute("tabindex")).toBe(false);
+    expect(body?.hasAttribute("role")).toBe(false);
+    expect(body?.hasAttribute("aria-labelledby")).toBe(false);
 
     help.destroy();
   });
@@ -280,8 +321,8 @@ describe("FunctionHelpPopup focus scope", () => {
     help.destroy();
   });
 
-  it("Tab wraps focus through the body, learn more link, and close button", () => {
-    const { help, closeButton, learnMore, body } = makeFocusableHelp();
+  it("Tab moves focus through the body, learn more link, and close button", () => {
+    const { help, onFocusReturn, closeButton, learnMore, body } = makeFocusableHelp();
 
     help.focusFirst();
     pressOn(body, "Tab");
@@ -292,13 +333,38 @@ describe("FunctionHelpPopup focus scope", () => {
 
     expect(document.activeElement).toBe(closeButton);
 
-    pressOn(closeButton, "Tab");
+    pressOn(closeButton, "Tab", { shiftKey: true });
 
-    expect(document.activeElement).toBe(body);
+    expect(document.activeElement).toBe(learnMore);
+    expect(onFocusReturn).not.toHaveBeenCalled();
 
-    pressOn(body, "Tab", { shiftKey: true });
+    help.destroy();
+  });
 
-    expect(document.activeElement).toBe(closeButton);
+  it("returns focus on Tab from the last focusable instead of wrapping", () => {
+    const { help, onFocusReturn, closeButton } = makeFocusableHelp();
+
+    closeButton.focus();
+    const event = pressOn(closeButton, "Tab");
+
+    expect(onFocusReturn).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(document.body.querySelector(sel(CN.fnHelpBody)));
+    expect(help.isVisible()).toBe(true);
+
+    help.destroy();
+  });
+
+  it("returns focus on Shift+Tab from the first focusable instead of wrapping", () => {
+    const { help, onFocusReturn, closeButton, body } = makeFocusableHelp();
+
+    help.focusFirst();
+    const event = pressOn(body, "Tab", { shiftKey: true });
+
+    expect(onFocusReturn).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).not.toBe(closeButton);
+    expect(help.isVisible()).toBe(true);
 
     help.destroy();
   });

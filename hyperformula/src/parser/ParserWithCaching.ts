@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {IToken, tokenMatcher, ILexingResult} from 'chevrotain'
@@ -19,6 +19,8 @@ import {Cache} from './Cache'
 import {FormulaLexer, FormulaParser, ExtendedToken} from './FormulaParser'
 import {
   buildLexerConfig,
+  canonicalOffsetProcedureNameFromToken,
+  canonicalProcedureNameFromToken,
   CellReference,
   ColumnRange,
   LexerConfig,
@@ -57,7 +59,7 @@ export class ParserWithCaching {
     this.lexerConfig = buildLexerConfig(config)
     this.lexer = new FormulaLexer(this.lexerConfig)
     this.formulaParser = new FormulaParser(this.lexerConfig, this.resolveSheetReference)
-    this.cache = new Cache(this.functionRegistry)
+    this.cache = new Cache(this.functionRegistry, config.maxParserCacheSize)
   }
 
   /**
@@ -211,19 +213,12 @@ export class ParserWithCaching {
     return sheetA - sheetB
   }
 
+  /** Retrieves parsing metadata, rebuilding it from the retained AST after eviction. */
   public fetchCachedResultForAst(ast: Ast): ParsingResult {
     const hash = this.computeHashFromAst(ast)
-    return this.fetchCachedResult(hash)
-  }
-
-  public fetchCachedResult(hash: string): ParsingResult {
-    const cacheResult = this.cache.get(hash)
-    if (cacheResult === undefined) {
-      throw new Error('There is no AST with such key in the cache')
-    } else {
-      const {ast, hasVolatileFunction, hasStructuralChangeFunction, relativeDependencies} = cacheResult
-      return {ast, errors: [], hasVolatileFunction, hasStructuralChangeFunction, dependencies: relativeDependencies}
-    }
+    const cacheResult = this.cache.get(hash) ?? this.cache.set(hash, ast)
+    const {ast: cachedAst, hasVolatileFunction, hasStructuralChangeFunction, relativeDependencies} = cacheResult
+    return {ast: cachedAst, errors: [], hasVolatileFunction, hasStructuralChangeFunction, dependencies: relativeDependencies}
   }
 
   public computeHashFromTokens(tokens: IToken[], baseAddress: SimpleCellAddress): string {
@@ -239,9 +234,10 @@ export class ParserWithCaching {
           hash = hash.concat(cellAddress.hash(true))
         }
       } else if (tokenMatcher(token, ProcedureName)) {
-        const procedureName = token.image.toUpperCase().slice(0, -1)
-        const canonicalProcedureName = this.lexerConfig.functionMapping[procedureName] ?? procedureName
+        const canonicalProcedureName = canonicalProcedureNameFromToken(token.image, this.lexerConfig.functionMapping)
         hash = hash.concat(canonicalProcedureName, '(')
+      } else if (tokenMatcher(token, this.lexerConfig.OffsetProcedureName)) {
+        hash = hash.concat(canonicalOffsetProcedureNameFromToken(token.image))
       } else if (tokenMatcher(token, ColumnRange)) {
         const [start, end] = token.image.split(':')
         const startAddress = columnAddressFromString(start, baseAddress, this.resolveSheetReference)

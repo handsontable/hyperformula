@@ -11,7 +11,7 @@
     "url": "https://github.com/handsontable/hyperformula/issues"
   },
   "author": "Handsoncode <hello@handsontable.com>",
-  "version": "3.5.0",
+  "version": "4.0.0",
   "keywords": [
     "formula",
     "spreadsheet",
@@ -47,7 +47,7 @@
     "last 2 and_qq versions",
     "last 2 op_mob versions"
   ],
-  "license": "GPL-3.0-only",
+  "license": "SEE LICENSE IN LICENSE.txt",
   "type": "commonjs",
   "module": "es/index.mjs",
   "main": "commonjs/index.js",

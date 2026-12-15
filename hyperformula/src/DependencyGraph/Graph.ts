@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import { SimpleCellAddress } from '../Cell'
@@ -59,6 +59,13 @@ export class Graph<Node extends GraphNode> {
    * @private
    */
   private changingWithStructureNodeIds: NodeId[] = []
+
+  /**
+   * Whether changingWithStructureNodeIds are in the dirty list since it was last cleared, so that the operations before
+   * the next recalculation add them only once.
+   * @private
+   */
+  private changingWithStructureNodesAreDirty = false
 
   private nextId: NodeId = 0
 
@@ -318,6 +325,7 @@ export class Graph<Node extends GraphNode> {
    */
   public clearDirtyNodes(): void {
     this.dirtyAndVolatileNodeIds.rawValue.dirty = []
+    this.changingWithStructureNodesAreDirty = false
     this.dirtyAndVolatileNodeIds.markAsModified()
   }
 
@@ -335,14 +343,15 @@ export class Graph<Node extends GraphNode> {
   }
 
   /**
-   * Marks all nodes marked as changingWithStructure as dirty.
+   * Marks all nodes marked as changingWithStructure as dirty, once until the dirty nodes are cleared.
    */
   public markChangingWithStructureNodesAsDirty(): void {
-    if (this.changingWithStructureNodeIds.length <= 0) {
+    if (this.changingWithStructureNodesAreDirty || this.changingWithStructureNodeIds.length <= 0) {
       return
     }
 
     this.dirtyAndVolatileNodeIds.rawValue.dirty = [...this.dirtyAndVolatileNodeIds.rawValue.dirty, ...this.changingWithStructureNodeIds]
+    this.changingWithStructureNodesAreDirty = true
     this.dirtyAndVolatileNodeIds.markAsModified()
   }
 

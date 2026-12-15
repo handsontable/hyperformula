@@ -1,7 +1,9 @@
 .hfe-fn-help {
   position: fixed;
   z-index: var(--hfe-z-index-popup);
+  box-sizing: border-box;
   width: 320px;
+  max-width: calc(100vw - 24px);
   border-radius: var(--hfe-menu-border-radius);
   background: var(--hfe-menu-background);
   color: var(--hfe-color-foreground);

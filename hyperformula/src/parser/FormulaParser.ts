@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright (c) 2025 Handsoncode. All rights reserved.
+ * Copyright (c) Handsoncode sp. z o.o. All rights reserved.
  */
 
 import {
@@ -69,6 +69,7 @@ import {
   ArrayLParen,
   ArrayRParen,
   BooleanOp,
+  canonicalProcedureNameFromToken,
   CellReference,
   ColumnRange,
   ConcatenateOp,
@@ -157,8 +158,7 @@ export class FormulaParser extends EmbeddedActionsParser {
    */
   private procedureExpression: AstRule = this.RULE('procedureExpression', () => {
     const procedureNameToken = this.CONSUME(ProcedureName) as ExtendedToken
-    const procedureName = procedureNameToken.image.toUpperCase().slice(0, -1)
-    const canonicalProcedureName = this.lexerConfig.functionMapping[procedureName] ?? procedureName
+    const canonicalProcedureName = canonicalProcedureNameFromToken(procedureNameToken.image, this.lexerConfig.functionMapping)
     const args: Ast[] = []
 
     let argument = this.SUBRULE(this.booleanExpressionOrEmpty)
@@ -561,18 +561,18 @@ export class FormulaParser extends EmbeddedActionsParser {
     ])) as Ast
   })
 
+  /**
+   * Rule for atomic expressions followed by zero or more percent operators.
+   */
   private rightUnaryOpAtomicExpression: AstRule = this.RULE('rightUnaryOpAtomicExpression', () => {
-    const positiveAtomicExpression = this.SUBRULE(this.positiveAtomicExpression)
+    const operand = this.SUBRULE(this.positiveAtomicExpression)
+    const percentOps: ExtendedToken[] = []
 
-    const percentage = this.OPTION(() => {
-      return this.CONSUME(PercentOp)
-    }) as Maybe<ExtendedToken>
+    this.MANY(() => {
+      percentOps.push(this.CONSUME(PercentOp) as ExtendedToken)
+    })
 
-    if (percentage) {
-      return buildPercentOpAst(positiveAtomicExpression, percentage.leadingWhitespace)
-    }
-
-    return positiveAtomicExpression
+    return percentOps.reduce<Ast>((ast, op) => buildPercentOpAst(ast, op.leadingWhitespace), operand)
   })
 
   /**
