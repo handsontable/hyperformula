@@ -15,6 +15,8 @@ What to look for in each category of the [review order](../../dev-docs/CODE-REVI
 
 Every one of [the six places a function change must touch](INTERPRETER.md#the-six-places-a-function-change-must-touch); most of them fail silently when missed. Plus `sizeOfResultArrayMethod` for anything that can return an array, and an explicit `optionalArg` where arity alone does not express the valid call — see [`FUNCTION-CATALOGUE.md`](FUNCTION-CATALOGUE.md#optionality-is-not-cross-checked).
 
+A new function's place in the license capability table is checked against the internal packaging specification, not against what looks right: its group, or `UNGROUPED_FUNCTIONS`, must be the one the specification assigns. Nothing in CI checks the group. See [`LICENSING.md`](LICENSING.md#the-license-capability-table).
+
 ## Performance
 
 Allocation in a per-cell or per-vertex loop; work that could be hoisted out of the broadcast path; a range expanded into per-cell iteration; anything that widens what a change invalidates; a `ParserWithCaching` change that makes the result depend on something outside the cache key. Ask for `npm run test:performance` on hot-path changes — see [`PERFORMANCE.md`](PERFORMANCE.md), and weigh a proposed speed-up with its [questions](PERFORMANCE.md#weighing-a-speed-up).

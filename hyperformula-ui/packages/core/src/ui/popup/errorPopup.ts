@@ -3,6 +3,7 @@ import { CN } from "../../theme/classNames";
 import { createEl, deepActiveElement, isHTMLElement, isShadowRoot, viewOf } from "../dom";
 import type { IconsOptions, Phrases } from "../types";
 import { BasePopup } from "./basePopup";
+import { ErrorDescriptions } from "./errorDescriptions";
 import { EndViewportAnchoredStrategy } from "./positionStrategy";
 import type { BoundsRect, ErrorOptions, LayoutDirection } from "./types";
 
@@ -33,6 +34,7 @@ export class ErrorPopup extends BasePopup {
     this.handleLeave(event.relatedTarget, false);
   private readonly onScroll = (): void => this.scheduleScrollReposition();
   private readonly onKeydown = (event: KeyboardEvent): void => this.handleEscape(event);
+  private readonly descriptions: ErrorDescriptions;
 
   constructor({ container, options, direction, icons, phrases }: ErrorPopupOptions) {
     super({
@@ -45,6 +47,7 @@ export class ErrorPopup extends BasePopup {
     this.direction = direction ?? "ltr";
     errorPopupIdCounter += 1;
     this.root.id = `${CN.errorPopup}-${errorPopupIdCounter}`;
+    this.descriptions = new ErrorDescriptions(container, this.root.id);
   }
 
   protected createRoot(): HTMLElement {
@@ -108,10 +111,6 @@ export class ErrorPopup extends BasePopup {
     return null;
   }
 
-  private clearErrorAssociation(): void {
-    this.activeCell?.removeAttribute("aria-errormessage");
-  }
-
   private handleEnter(target: EventTarget | null, viaPointer: boolean): void {
     const cell = this.markerFrom(target);
 
@@ -144,7 +143,6 @@ export class ErrorPopup extends BasePopup {
 
   private anchorTo(cell: HTMLElement, message: string): void {
     this.pendingMessage = message;
-    this.clearErrorAssociation();
     this.activeCell = cell;
     const rect = cell.getBoundingClientRect();
     this.open({
@@ -154,7 +152,6 @@ export class ErrorPopup extends BasePopup {
       width: rect.width,
       direction: this.direction,
     });
-    cell.setAttribute("aria-errormessage", this.root.id);
   }
 
   private anchorToRemainingCell(): boolean {
@@ -177,7 +174,6 @@ export class ErrorPopup extends BasePopup {
 
   private pruneDetachedCells(): void {
     if (this.activeCell && !this.activeCell.isConnected) {
-      this.clearErrorAssociation();
       this.activeCell = null;
     }
 
@@ -230,7 +226,6 @@ export class ErrorPopup extends BasePopup {
       this.suppressedCell = null;
     }
 
-    this.clearErrorAssociation();
     this.activeCell = null;
     this.close();
   }
@@ -290,12 +285,38 @@ export class ErrorPopup extends BasePopup {
 
     this.containerScope.listen(viewOf(container), "keydown", this.onKeydown, { capture: true });
     this.containerScope.activate();
+    this.descriptions.attach(container);
+  }
+
+  syncCell(cell: HTMLElement, previousMessage: string | undefined): void {
+    const message = cell.dataset.hfeError;
+
+    if (message === previousMessage) {
+      return;
+    }
+
+    if (cell === this.suppressedCell) {
+      this.suppressedCell = null;
+    }
+
+    if (this.isVisible() && cell === this.activeCell) {
+      if (message) {
+        this.anchorTo(cell, message);
+      } else {
+        this.close();
+      }
+
+      return;
+    }
+
+    if (message && !this.isVisible() && (cell === this.pointerCell || cell === this.focusCell)) {
+      this.anchorTo(cell, message);
+    }
   }
 
   protected override onVisibilityChanged(visible: boolean): void {
     if (!visible) {
       this.pruneDetachedCells();
-      this.clearErrorAssociation();
       this.activeCell = null;
     }
   }
@@ -315,7 +336,7 @@ export class ErrorPopup extends BasePopup {
     this.containerScope?.dispose();
     this.containerScope = null;
     this.container = null;
-    this.clearErrorAssociation();
+    this.descriptions.detach();
     this.activeCell = null;
     this.pointerCell = null;
     this.focusCell = null;
@@ -324,6 +345,7 @@ export class ErrorPopup extends BasePopup {
   }
 
   override destroy(): void {
+    this.descriptions.destroy();
     this.cancelScrollReposition();
     super.destroy();
   }

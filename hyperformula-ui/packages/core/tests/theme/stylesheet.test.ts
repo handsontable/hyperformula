@@ -29,6 +29,17 @@ describe("package stylesheet", () => {
     expect(declarations(".hfe-error__title")["font-family"]).toBe(font);
   });
 
+  it("caps the function help popup at the viewport width, borders included", () => {
+    const fnHelp = declarations(".hfe-fn-help");
+
+    expect(fnHelp["box-sizing"]).toBe("border-box");
+    expect(fnHelp["max-width"]).toBe("calc(100vw - 24px)");
+  });
+
+  it("drops the viewport width cap when a popup is docked into a host", () => {
+    expect(declarations(".hfe-popup.hfe-popup--hosted")["max-width"]).toBe("none");
+  });
+
   it("leaves --hfe-error-font-family unset, so --hfe-font-family resolves where the error renders", () => {
     expect(declarations(":root")["--hfe-error-font-family"]).toBeUndefined();
   });
