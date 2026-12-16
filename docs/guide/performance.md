@@ -10,6 +10,8 @@ tags:
   - buildFromSheets
   - addSheet
   - useColumnIndex
+  - server
+  - reuse instance
   - chooseAddressMappingPolicy
   - maxPendingLazyTransformations
   - maxParserCacheSize
@@ -156,6 +158,46 @@ cells filled, but located very far from each other.
 * `DenseSparseChooseBasedOnThreshold` – the choice is made based on
 the fill ratio of the sheet. Let the engine choose the best strategy
 for you.
+
+## Building the instance once
+
+Building a HyperFormula instance is the most expensive step: it reads
+every cell, parses every formula, and builds the whole dependency
+graph. In a server or a long-running process, build the instance once,
+when the process starts, and keep it. Apply later changes to that
+instance instead of building a new one for every request.
+
+```javascript
+// Build once, when the process starts
+const hf = HyperFormula.buildFromSheets({
+  Sheet1: [ ['10', '20', '=A1+B1'] ],
+}, {
+  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/?tab=hyperformula
+})
+
+// For each request, change only the input cells and read the result
+function handleRequest(a, b) {
+  hf.setCellContents({ sheet: 0, row: 0, col: 0 }, [[a, b]])
+  return hf.getCellValue({ sheet: 0, row: 0, col: 2 })
+}
+
+console.log(handleRequest(1, 2)) // 3
+```
+
+HyperFormula's
+[`setCellContents`](../api/classes/hyperformula.md#setcellcontents)
+recalculates only the cells that depend on the cells it changed, so a
+request does not repeat the work of the build.
+
+In a test with 500,000 rows of 7 values each and no formulas,
+[`buildFromSheets`](../api/classes/hyperformula.md#buildfromsheets)
+took 5 to 11 seconds and the instance used about 413 MB of memory.
+After the build, changing data and reading values took less than a
+second.
+
+Keeping the instance helps only when the requests share the same
+workbook. When every request brings a different workbook, each request
+needs its own build.
 
 ## Lazy transformation cleanup
 
