@@ -10,6 +10,9 @@ tags:
   - buildFromSheets
   - addSheet
   - useColumnIndex
+  - whole column
+  - range
+  - maxRows
   - chooseAddressMappingPolicy
   - maxPendingLazyTransformations
   - maxParserCacheSize
@@ -124,6 +127,61 @@ sheet's data into the engine again, for example when each of its grids
 is created with its own data, recalculates every loaded cell that
 depends on each sheet it rewrites. On top of the build, that can cost
 more than adding the sheets one at a time in dependency order.
+
+## Ranges that end far below the data
+
+HyperFormula connects every cell of a range to the
+[dependency graph](dependency-graph.md), empty cells included. A range
+that ends far below your data, such as `=SUM(B2:B500000)` on a sheet
+with 5,000 rows of data, makes
+[`buildFromSheets`](../api/classes/hyperformula.md#buildfromsheets)
+slow, and almost all of that cost comes from the empty rows the range
+covers.
+
+End each range at the last row of your data, or use a whole-column
+reference such as `B:B`. A whole-column reference covers the rows of
+the sheet up to its last used row, so it doesn't pay for empty rows
+below the data.
+
+```javascript
+const hf = HyperFormula.buildFromSheets({
+  Sheet1: [
+    ['Item', 'Price', 'Total'],
+    ['A', '10', '=SUM(B2:B4)'], // ends at the last row of data
+    ['B', '20', '=SUM(B:B)'],   // whole column
+    ['C', '30'],
+  ],
+}, {
+  // licenseKey: 'your-license-key', // get a key at https://handsontable.com/pricing/?tab=hyperformula
+})
+
+console.log(hf.getCellValue({ sheet: 0, row: 1, col: 2 })) // 60
+console.log(hf.getCellValue({ sheet: 0, row: 2, col: 2 })) // 60
+```
+
+In a test with HyperFormula 4.0.0 and
+[`maxRows`](../api/interfaces/configparams.md#maxrows) set to 500,000,
+`buildFromSheets` took this long:
+
+| Rows of data | Range to row 500,000 (`B2:B500000`) | Whole column (`B:B`) | Range to the last row of data |
+|---|---|---|---|
+| 5,000 | 42.1 s | 1.04 s | 0.82 s |
+| 50,000 | 42.2 s | 7.7 s | 7.2 s |
+
+The range to row 500,000 took the same time with 5,000 and with
+50,000 rows of data, because the cost comes from the rows it covers,
+not from the data.
+
+### Whole column or a range to the last row of data
+
+The two replacements behave differently:
+
+* A whole-column reference such as `B:B` includes every value in the
+  column, headers and totals too. A formula in the same column, such
+  as `=SUM(B:B)` in cell `B10`, refers to its own cell and returns the
+  `#CYCLE!` error.
+* A range that ends at the last row of data, such as `B2:B5001`,
+  avoids both, but it doesn't include rows you add below it later.
 
 ## VLOOKUP/MATCH
 
