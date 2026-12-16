@@ -10,6 +10,10 @@ tags:
   - buildFromSheets
   - addSheet
   - useColumnIndex
+  - React Native
+  - Hermes
+  - Expo
+  - WebView
   - chooseAddressMappingPolicy
   - maxPendingLazyTransformations
   - maxParserCacheSize
@@ -227,3 +231,72 @@ recalculation but only change the shape of the worksheet, like
 `addRows`, `removeRows`, or `moveColumns` , we do not recommend suspending
 recalculation, as this may have a slightly negative impact on
 performance.
+
+## React Native and Hermes
+
+This section covers HyperFormula in a React Native app, including apps
+built with Expo. React Native runs JavaScript on the Hermes engine,
+not on V8, the engine of Chrome and Node.js. HyperFormula runs on
+Hermes, but large workbooks build more slowly there, and deeply nested
+formulas can exceed the stack.
+
+### Speed on Hermes
+
+On Hermes, HyperFormula's
+[`buildFromSheets`](../api/classes/hyperformula.md#buildfromsheets)
+takes longer than on V8, and the gap grows with the size of the
+workbook. In a test with HyperFormula 3.5.0 and 4.0.0 on Hermes 1.0.0,
+the version in Expo SDK 58, building the instance took:
+
+| Rows | Hermes | Node.js (V8) | Hermes compared with V8 |
+|---|---|---|---|
+| 1,000 | 1.6 s | 0.6 s | about 3 times slower |
+| 5,000 | 12 s | 1.7 s | about 7 times slower |
+| 10,000 | 35 s | 3 s | about 12 times slower |
+| 20,000 | 113 s | 6 s | about 20 times slower |
+
+The test ran the Hermes command-line tool on a server, not on a phone,
+with a synthetic workbook. Times on a device and with your workbook
+will differ.
+
+For workbooks of more than a few thousand rows, run HyperFormula
+inside a WebView. A WebView uses the system browser engine
+(JavaScriptCore on iOS, Chromium's V8 on Android), which compiles
+frequently run code and builds large workbooks much faster than
+Hermes. Pass data and results between the WebView and the app with
+`postMessage`.
+
+### Nesting limit on Hermes
+
+Each level of nesting in a formula, such as a parenthesis or a
+function inside a function, adds calls to the stack while
+HyperFormula parses and evaluates it. When a formula is nested more
+deeply than the stack allows, the app fails with the error
+`Maximum call stack size exceeded`.
+
+The limit depends on the Hermes version, which comes with the Expo SDK
+version, and on the platform's default stack size (512 KiB on iOS,
+about 1 MiB on Android). In a test with formulas nested in
+parentheses, such as `=(((8)))`, the error appeared at these levels:
+
+| Expo SDK | React Native | iOS | Android |
+|---|---|---|---|
+| 49 and older | 0.72 and older | 2–3 levels | 2–3 levels |
+| 50–55 | 0.73–0.83 | about 14 levels | about 33 levels |
+| 56 and newer | 0.85 and newer | about 46 levels | about 101 levels |
+
+For comparison, Node.js with its default stack handles about 128
+levels. The values were measured with the Hermes command-line tool on
+a server, not on a phone. Values for SDK versions that were not tested
+directly are inferred from the Hermes version they ship.
+
+### Recommended setup for React Native
+
+* Use Expo SDK 56 or newer. These versions ship Hermes V1 by default,
+  which raises the nesting limit and builds instances faster than
+  older Hermes versions.
+* On Expo SDK 55, turn on Hermes V1 with the `useHermesV1` option of
+  `expo-build-properties`.
+* Keep formulas shallow: split deeply nested formulas into helper
+  cells.
+* For large workbooks, run HyperFormula in a WebView.
