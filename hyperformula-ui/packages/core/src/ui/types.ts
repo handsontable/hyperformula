@@ -17,8 +17,8 @@ export type IconName = "close" | "externalLink" | "namedExpression" | "function"
 export type IconsOptions = Partial<Record<IconName, () => Element>>;
 
 /**
- * The words the editor shows or speaks: accessible names, hints, and screen-reader
- * announcements. Pass a partial object through the `phrases` option to translate them; every
+ * The words the editor shows or speaks: accessible names, hints, screen-reader announcements and
+ * error descriptions. Pass a partial object through the `phrases` option to translate them; every
  * phrase left out keeps its English default from {@link DEFAULT_PHRASES}.
  *
  * @category Utilities
