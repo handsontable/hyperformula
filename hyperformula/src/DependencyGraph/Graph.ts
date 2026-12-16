@@ -5,10 +5,13 @@
 
 import { SimpleCellAddress } from '../Cell'
 import { SimpleCellRange } from '../AbsoluteCellRange'
-import { TopSort, TopSortResult } from './TopSort'
+import { TopSort, TopSortResult, TopSortWorkspace } from './TopSort'
 import { ProcessableValue } from './ProcessableValue'
 
 export type NodeId = number
+
+const TOP_SORT_WORKSPACE_IDS_PER_NODE = 4
+const TOP_SORT_WORKSPACE_SLACK = 65536
 export type DependencyQuery<Node> = (vertex: Node) => [(SimpleCellAddress | SimpleCellRange), Node][]
 
 /**
@@ -68,6 +71,19 @@ export class Graph<Node extends GraphNode> {
   private changingWithStructureNodesAreDirty = false
 
   private nextId: NodeId = 0
+
+  /**
+   * The number of nodes in the graph.
+   * @private
+   */
+  private nodesCount = 0
+
+  /**
+   * The per-node state that topological sorts of this graph reuse. It is taken out for the duration of a sort, so
+   * that a sort started from inside another one gets a workspace of its own.
+   * @private
+   */
+  private topSortWorkspace?: TopSortWorkspace
 
   constructor(
     private readonly dependencyQuery: DependencyQuery<Node>
@@ -158,6 +174,7 @@ export class Graph<Node extends GraphNode> {
     this.nodesSparseArray[newId] = node
     this.edgesSparseArray[newId] = []
     node.idInGraph = newId
+    this.nodesCount++
     return newId
   }
 
@@ -209,6 +226,7 @@ export class Graph<Node extends GraphNode> {
     delete this.edgesSparseArray[id]
     this.infiniteRangeIds.delete(id)
     node.idInGraph = undefined
+    this.nodesCount--
 
     return dependencies
   }
@@ -280,9 +298,24 @@ export class Graph<Node extends GraphNode> {
     operatingFunction: (node: Node) => boolean,
     onCycle: (node: Node) => void
   ): TopSortResult<Node> {
-    const topSortAlgorithm = new TopSort<Node>(this.nodesSparseArray, this.edgesSparseArray)
-    const modifiedNodesIds = modifiedNodes.map(node => node.idInGraph).filter(id => id !== undefined) as NodeId[]
-    return topSortAlgorithm.getTopSortedWithSccSubgraphFrom(modifiedNodesIds, operatingFunction, onCycle)
+    const workspace = this.topSortWorkspace ?? new TopSortWorkspace()
+    this.topSortWorkspace = undefined
+    try {
+      const topSortAlgorithm = new TopSort<Node>(this.nodesSparseArray, this.edgesSparseArray, workspace)
+      const modifiedNodesIds = modifiedNodes.map(node => node.idInGraph).filter(id => id !== undefined) as NodeId[]
+      return topSortAlgorithm.getTopSortedWithSccSubgraphFrom(modifiedNodesIds, operatingFunction, onCycle)
+    } finally {
+      this.topSortWorkspace = this.isWorthKeeping(workspace) ? workspace : undefined
+    }
+  }
+
+  /**
+   * Node ids are not reused, so the workspace a sort needs grows with every id ever issued, e.g. with every formula
+   * edit, while the graph may stay small. The workspace is kept only while its size stays proportional to the graph;
+   * otherwise every sort allocates a workspace for its own run.
+   */
+  private isWorthKeeping(workspace: TopSortWorkspace): boolean {
+    return workspace.capacity <= TOP_SORT_WORKSPACE_SLACK + TOP_SORT_WORKSPACE_IDS_PER_NODE * this.nodesCount
   }
 
   /**
