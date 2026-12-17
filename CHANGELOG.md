@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed the `ERF` function losing precision near zero and the `ERFC` function losing it for large arguments, which also corrected `NORM.INV`, `NORM.S.INV` and `LOGNORM.INV` in the tails (e.g. `=NORM.S.INV(1e-20)` now returns `-9.2623400898` instead of `-9.1468519416`). [#1795](https://github.com/handsontable/hyperformula/pull/1795)
 - Fixed `ROW`, `COLUMN` and `SHEET` keeping their old result after `moveCells`, or `cut` followed by `paste`, moved the cell they point at, and `FORMULATEXT` keeping the old text of a formula whose references moved. [#1959](https://github.com/handsontable/hyperformula/pull/1959)
 - Fixed `SEQUENCE` returning `#VALUE!` for a number of rows or columns written in parentheses: `=SEQUENCE((3))` now returns 1, 2 and 3 in one column instead of `#VALUE!`. [#1817](https://github.com/handsontable/hyperformula/pull/1817)
+- Fixed `moveCells`, and `cut` followed by `paste`, onto the cells' own address leaving formulas that read the cells with their old values, and making a later `undo()`, `removeRows()`, `clearSheet()` or new formula in those cells throw an error. [#1964](https://github.com/handsontable/hyperformula/pull/1964)
 - Fixed cell values smaller than about `1e-298` being returned as `NaN` instead of the rounded number when the `smartRounding` option is on, which is the default. [#1837](https://github.com/handsontable/hyperformula/pull/1837)
 
 ## [4.0.0] - 2026-12-02
