@@ -106,12 +106,28 @@ export class CriterionFunctionCompute<T> {
     return rangeVertex.getCriterionFunctionValue(cacheKey, criterionString)
   }
 
-  private evaluateRangeValue(simpleValuesRange: SimpleRangeValue, conditions: Condition[]) {
+  /**
+   * Aggregates the values whose cells in every condition range satisfy that range's criterion.
+   * Plain indexed loops, because this visits every cell of the range whenever the result is not cached.
+   */
+  private evaluateRangeValue(simpleValuesRange: SimpleRangeValue, conditions: Condition[]): T {
     const criterionLambdas = conditions.map((condition) => condition.criterionPackage.lambda)
-    const values = Array.from(simpleValuesRange.valuesFromTopLeftCorner()).map(this.mapFunction)[Symbol.iterator]()
-    const conditionsIterators = conditions.map((condition) => condition.conditionRange.iterateValuesFromTopLeftCorner())
-    const filteredValues = ifFilter(criterionLambdas, conditionsIterators, values)
-    return this.reduceFunction(filteredValues)
+    const conditionsValues = conditions.map((condition) => condition.conditionRange.valuesFromTopLeftCorner())
+    const values = simpleValuesRange.valuesFromTopLeftCorner()
+    let acc = this.reduceInitialValue
+    for (let i = 0; i < values.length; i++) {
+      let matchesAll = true
+      for (let j = 0; j < criterionLambdas.length; j++) {
+        if (!criterionLambdas[j](getRawValue(conditionsValues[j][i]))) {
+          matchesAll = false
+          break
+        }
+      }
+      if (matchesAll) {
+        acc = this.composeFunction(acc, this.mapFunction(values[i]))
+      }
+    }
+    return acc
   }
 
   private buildNewCriterionCache(cacheKey: string, simpleConditionRanges: AbsoluteCellRange[], simpleValuesRange: AbsoluteCellRange): CriterionCache {
