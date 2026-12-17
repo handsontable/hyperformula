@@ -3,8 +3,10 @@
  * Fails when a citation marker from a draft document appears in the engine's
  * build output or in the documentation.
  *
- * The markers are `[V<n>]`, `[<prefix>_<n>]` with the prefix `vrf`, `dec`,
- * `con`, `que`, `wrg` or `crf`, and the footer heading `§AuditSources`. A source
+ * The markers are `[V<n>]`, `[<prefix>_<id>]` with the prefix `vrf`, `dec`,
+ * `con`, `que`, `wrg` or `crf` and an id of lower-case letters, digits and
+ * underscores (`[vrf_1]`, `[vrf_k1]`, `[vrf_1a]`), and the footer heading
+ * `§AuditSources`. Other prefixes, such as `[abc_1]`, are not markers. A source
  * comment survives into `commonjs/`, `es/`, the development bundle in `dist/`
  * and the `sourcesContent` of the source maps in `dist/`, so every file of the
  * output is scanned, not only the minified bundles.
@@ -40,11 +42,16 @@ const SCANNED = [
   'docs/index.md',
 ]
 
-const MARKER = /\[(?:V\d+|(?:vrf|dec|con|que|wrg|crf)_\d+)\]|§\s*AuditSources/g
+const MARKER = /\[(?:V\d+|(?:vrf|dec|con|que|wrg|crf)_[a-z0-9][a-z0-9_]*)\]|§\s*AuditSources/g
 
 /** Checked before every scan, so a broken pattern fails instead of finding nothing. */
-const MUST_MATCH = ['[V3]', '[vrf_1]', '[dec_2]', '[con_3]', '[que_4]', '[wrg_5]', '[crf_6]', '§AuditSources', '§ AuditSources']
-const MUST_NOT_MATCH = ['[V]', '[v1]', '[vrf_]', '[vrf_1a]', '[abc_1]', 'AuditSources', 'cells[V1']
+const MUST_MATCH = [
+  '[V3]', '[vrf_1]', '[dec_2]', '[con_3]', '[que_4]', '[wrg_5]', '[crf_6]',
+  '[vrf_k1]', '[vrf_1a]', '[que_s1]', '[vrf_k05b]', '§AuditSources', '§ AuditSources',
+]
+const MUST_NOT_MATCH = [
+  '[V]', '[v1]', '[vrf_]', '[vrf_K1]', '[VRF_1]', '[abc_1]', '[snake_case]', '[utf_8]', 'AuditSources', 'cells[V1',
+]
 
 /**
  * Prints an error and exits with code 2, which means the scan could not run.
