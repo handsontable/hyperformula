@@ -186,7 +186,8 @@ export class CellError {
    * not already have:
    * - a propagated error, one read out of another cell rather than produced here;
    * - an origin-locked error, one written into the formula itself (see {@link asOriginLocked}), so
-   *   `=SUM(#N/A)`, `=#DIV/0!+1` and `=SUM(#REF!)` left by a removed column name no function.
+   *   `=SUM(#N/A)`, `=#DIV/0!+1` and `=SUM(#REF!)` left by a removed column keep the origin they
+   *   were built with, such as `literal` or `removed reference`, instead of naming `SUM` or `+`.
    *
    * @param {string} functionName - the function or operator helper that produced the error
    *
