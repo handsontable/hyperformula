@@ -12,6 +12,7 @@ import {ArrayFormulaVertex, DependencyGraph, RangeVertex, Vertex} from './Depend
 import {FormulaVertex} from './DependencyGraph/FormulaVertex'
 import {TopSortPass} from './DependencyGraph/Graph'
 import {NodeProcessingResult} from './DependencyGraph/TopSort'
+import {ErrorMessage} from './error-message'
 import {EvaluationPass} from './EvaluationPass'
 import {EVALUATION_DEFERRED} from './interpreter/EvaluationDeferred'
 import {Interpreter} from './interpreter/Interpreter'
@@ -171,7 +172,7 @@ export class Evaluator {
    */
   private setCycleErrorOnInitialRun(vertex: Vertex): void {
     if (vertex instanceof FormulaVertex) {
-      vertex.setCellValue(new CellError(ErrorType.CYCLE, undefined, vertex))
+      vertex.setCellValue(new CellError(ErrorType.CYCLE, ErrorMessage.CircularReference, vertex))
     }
   }
 
@@ -254,7 +255,7 @@ export class Evaluator {
     } else if (vertex instanceof FormulaVertex) {
       const address = vertex.getAddress(this.lazilyTransformingAstService)
       this.columnSearch.remove(getRawValue(vertex.valueOrUndef()), address)
-      const error = new CellError(ErrorType.CYCLE, undefined, vertex)
+      const error = new CellError(ErrorType.CYCLE, ErrorMessage.CircularReference, vertex)
       vertex.setCellValue(error)
       changes.addChange(error, address)
     }

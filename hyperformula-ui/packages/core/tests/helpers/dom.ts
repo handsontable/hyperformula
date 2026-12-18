@@ -24,6 +24,12 @@ export function requireEditorRoot(host: HTMLElement): HTMLElement {
   return root;
 }
 
+export function clickElement(target: Element): void {
+  target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, detail: 1 }));
+  target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, detail: 1 }));
+  target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+}
+
 export function typeInto(host: HTMLElement, text: string): void {
   const textarea = requireTextarea(host);
 

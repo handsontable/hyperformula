@@ -70,6 +70,7 @@ A single cell that holds an error, passed as `known_x` or `new_x`, returns that 
 | TYPE of ROW or COLUMN in an expression | =TYPE(ROW(A1:A2)+0) | `ROW` over more than one row and `COLUMN` over more than one column count as arrays only when passed to `TYPE` directly, so the example gives `1`. | Not checked. | Returns `64`. |
 | TYPE of a one-by-one array | =TYPE({1}+0)<br>=TYPE(IF(TRUE(), {1}))<br>=TYPE(VSTACK(A1))<br>where A1 holds an error | An array that holds a single value counts as an array (`64`) only when it is the argument itself: an array constant, a call to a function that returns arrays, such as `FILTER`, `SEQUENCE` or `VSTACK`, or `TRANSPOSE` of such an array. Passed through an operator or another function first, it is reduced to its value, so the first two examples give `1`. When such a function call has an error as its single value, `TYPE` gives `16`, as in the third example. | Not checked. | Returns `64` for all three examples. |
 | ERROR.TYPE function | =ERROR.TYPE(#NULL!)<br>=ERROR.TYPE(#GETTING_DATA) | HyperFormula has no `#NULL!` or `#GETTING_DATA` error, so the codes 1 and 8 are never returned and the literals do not parse. `#CYCLE!`, `#ERROR!` and `#LIC!`, which are HyperFormula's own errors, have no code and give `#N/A`. | Not checked. | Returns `1` for `#NULL!` and `8` for `#GETTING_DATA`. |
+| MINVERSE function | =MINVERSE(A1:B3)<br>where A1:B3 = 1, 2; 3, 4; 5, 6 | `#VALUE!` in each cell of the argument's 3x2 area, because the result is sized from the argument before evaluation; `#SPILL!` when a cell of that area holds a value. | Not checked. | A single `#VALUE!` cell. |
 
 ## Built-in functions
 
@@ -216,11 +217,10 @@ To remove the differences, create [custom implementations](custom-functions.md) 
 | RANK.AVG      | =RANK.AVG(5, 5)                                                |            1 |   Not checked |    Not accepted |
 | RANK.AVG      | =RANK.AVG(40, A1:C1*2)<br>where A1:C1: 10, 20, 30; `useArrayArithmetic: true` |            2 |   Not checked |    Not accepted |
 | RANK.AVG      | =RANK.AVG(2, A1:B2, "12")<br>where A1:B2: 1, 3, 2, 4           |            2 |   Not checked |           VALUE |
+| MUNIT         | =ROWS(MUNIT(A1:A2))<br>where A1:A2: 3, 2                       |        VALUE |   Not checked |               2 |
 
 A few of the rows above share a root cause worth stating once:
 
 - **Rounding toward zero, not down.** `INT` discards the fractional part rather than rounding toward negative infinity, so it differs from Excel and Google Sheets for negative input only. `ROUNDDOWN`/`ROUNDUP` are unaffected — they are defined in terms of zero in all three.
 - **`ISEVEN`/`ISODD` do not truncate.** They test the remainder of the value as given, so a value with a fractional part returns `FALSE` from *both*. Excel and Google Sheets truncate to an integer first, so exactly one of the two is always `TRUE`.
 - **`CEILING.MATH`/`FLOOR.MATH` honour only `mode` = 1.** Excel and Google Sheets switch the negative-number rounding direction for any non-zero `mode`.
-
-`ERF.PRECISE`, like `ERF`, loses relative accuracy for arguments very close to zero, and `ERFC` for large arguments: `=ERF.PRECISE(1e-10)` returns `1.128379612E-10` where Excel returns `1.12837916709551E-10`, `=ERF.PRECISE(1e-300)` returns about `1.1E-16` where Excel returns `1.12837916709551E-300`, and `=ERFC(5)` returns `1.5374368445E-12` where Excel returns `1.53745979442803E-12`, the exact value. At the default precision, results differ from the exact value for arguments of about `1e-6` and below in absolute value, and in the last digit for some arguments up to about `2e-4`.

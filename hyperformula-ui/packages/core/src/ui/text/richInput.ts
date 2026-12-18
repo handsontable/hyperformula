@@ -34,9 +34,6 @@ export class RichInput {
       rows: "1",
       "aria-label": label,
       "aria-autocomplete": "list",
-      role: "combobox",
-      "aria-haspopup": "listbox",
-      "aria-expanded": "false",
     });
     this.bind();
   }

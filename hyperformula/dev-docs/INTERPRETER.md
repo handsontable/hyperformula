@@ -20,6 +20,8 @@
 
 - **Coerce through `ArithmeticHelper`.** Never write ad-hoc string-to-number or value-to-boolean conversion inside a function; the coercion rules are spreadsheet semantics, not JavaScript semantics, and they are already implemented once.
 - **Errors are values.** Return a `CellError` with a message from `hyperformula/src/error-message.ts`. Do not throw: a thrown error escapes the evaluation of one cell and takes the recalculation with it.
+- **Read cell values through `DependencyGraph.getCellValue`.** It marks an error read from another cell as propagated, and stamps the address of a cell that holds a typed or unparsable error. Reading the address mapping directly skips both, and the reading cell is then reported as the error's origin.
+- **Pass a read error on unchanged.** An error that came from an argument or another cell already names its origin; return that instance. `withOrigin` and `withArgumentIndex` keep the first value set and ignore a propagated error, so a function that only received an error never takes it over. Building a new `CellError` from a read error's type discards its origin and address.
 - **Never spread a range's values into a call.** `push(...values)` and `Math.max(...values)` pass one argument per value, and a range or array of about 125,000 values (Node 24, default stack size) throws `RangeError: Maximum call stack size exceeded` out of the recalculation. Append in a loop.
 - **The registry is keyed by id, not by implementation.** A custom plugin can be registered over a built-in id. Do not assume the plugin you are reading is the one that will answer for that id at run time.
 - **Evaluate each argument once.** Evaluating the same argument twice doubles its cost and, when it contains a volatile function such as `RAND`, can see two different values.
@@ -77,7 +79,7 @@ Its optional last argument, `referenceExpected`, gives the reference callback th
 | `repeatLastArgs` | The function is variadic — how many trailing arguments repeat |
 | `expandRanges` | Range arguments should be inlined into scalar arguments |
 | `isVolatile` | It must recalculate every time (`RAND`, `NOW`) |
-| `isDependentOnSheetStructureChange` | It must recalculate when the sheet structure changes: rows or columns added or removed, a sheet added, renamed, cleared or removed, a named expression added, changed or removed |
+| `isDependentOnSheetStructureChange` | It must recalculate when the sheet structure changes: rows or columns added or removed, cells moved, a sheet added, renamed, cleared or removed, a named expression added, changed or removed |
 | `doesNotNeedArgumentsToBeComputed` | Reference and range arguments create no dependency |
 | `vectorizationForbidden` | It returns an array, or is otherwise special |
 | `enableArrayArithmeticForArguments` | Array arithmetic mode should apply to its arguments and nested expressions |

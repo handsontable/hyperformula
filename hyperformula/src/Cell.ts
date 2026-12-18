@@ -149,12 +149,153 @@ export const getCellValueFormat = (cellValue: InterpreterValue): string | undefi
   }
 }
 
+/**
+ * The propagated copy of each error, made once. Every read of a cell that holds an error goes through
+ * `asPropagated`, and the evaluator reports a cell as changed when its new value is a different
+ * object, so a fresh copy per read would report an unchanged error as a change. A `WeakMap` rather
+ * than a field keeps the error's own properties, which equality checks compare, unchanged.
+ */
+const propagatedCopies = new WeakMap<CellError, CellError>()
+
+/** The origin-locked copy of each error, made once, for the same reason as `propagatedCopies`. */
+const originLockedCopies = new WeakMap<CellError, CellError>()
+
 export class CellError {
   constructor(
     public readonly type: ErrorType,
     public readonly message?: string,
-    public readonly root?: FormulaVertex
+    public readonly root?: FormulaVertex,
+    public readonly originFunction?: string,
+    public readonly argumentIndex?: number,
+    /** @internal */
+    public readonly propagated: boolean = false,
+    /** @internal */
+    public readonly originAddress?: SimpleCellAddress,
+    /** @internal */
+    public readonly originAddressVersion?: number,
+    /** @internal */
+    public readonly originLocked: boolean = false,
   ) {
+  }
+
+  /**
+   * Names the function or operator that produced this error.
+   *
+   * First occurrence wins, so an outer function that merely received the error back does not
+   * claim it: `=SUM(SQRT(-1))` keeps `SQRT`. Two kinds of error never acquire an origin they did
+   * not already have:
+   * - a propagated error, one read out of another cell rather than produced here;
+   * - an origin-locked error, one written into the formula itself (see {@link asOriginLocked}), so
+   *   `=SUM(#N/A)`, `=#DIV/0!+1` and `=SUM(#REF!)` left by a removed column name no function.
+   *
+   * @param {string} functionName - the function or operator helper that produced the error
+   *
+   * @internal
+   */
+  public withOrigin(functionName: string): CellError {
+    if (this.propagated || this.originLocked || this.originFunction !== undefined) {
+      return this
+    }
+    return new CellError(this.type, this.message, this.root, functionName, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
+  }
+
+  /**
+   * Records which argument of the origin function was rejected. First occurrence wins, and a
+   * propagated error never acquires one: the reading function's own argument slot is not the
+   * offending argument.
+   *
+   * @param {number} index - zero-based index of the offending argument
+   *
+   * @internal
+   */
+  public withArgumentIndex(index: number): CellError {
+    if (this.propagated || this.argumentIndex !== undefined) {
+      return this
+    }
+    return new CellError(this.type, this.message, this.root, this.originFunction, index, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
+  }
+
+  /**
+   * Marks this error as having all the origin it will ever have, so `withOrigin` leaves it alone.
+   *
+   * The interpreter applies it to the error an `ERROR` or `ERROR_WITH_RAW_INPUT` node evaluates
+   * to: an error value typed into the formula, the `#REF!` a reference turns into once its row or
+   * column is removed, or the error the parser puts in place of a reference it cannot resolve or
+   * one beyond the sheet size limits. A reference to a removed sheet stays a reference and is not
+   * such a node. No function or operator produced such an error, so the first one
+   * that receives it must not claim it. Unlike `asPropagated`, it leaves the root vertex to be
+   * attached as usual, so the error is still reported at the cell whose formula contains it.
+   *
+   * @internal
+   */
+  public asOriginLocked(): CellError {
+    if (this.originLocked) {
+      return this
+    }
+    let copy = originLockedCopies.get(this)
+    if (copy === undefined) {
+      copy = new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, true)
+      originLockedCopies.set(this, copy)
+    }
+    return copy
+  }
+
+  /**
+   * Marks this error as read from another cell rather than produced by the current evaluation.
+   *
+   * This is what stops a cell from adopting an error it only read: `wrapperForRootVertex` in
+   * `Interpreter.ts` does not attach the evaluating cell as the root of a propagated error, so the
+   * reported address stays the one where the error actually appeared.
+   *
+   * @internal
+   */
+  public asPropagated(): CellError {
+    if (this.propagated) {
+      return this
+    }
+    let copy = propagatedCopies.get(this)
+    if (copy === undefined) {
+      copy = new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, true, this.originAddress, this.originAddressVersion, this.originLocked)
+      propagatedCopies.set(this, copy)
+    }
+    return copy
+  }
+
+  /**
+   * Records the address an otherwise rootless error appeared at, and the moment it was recorded.
+   *
+   * For vertices that hold a static error rather than computing one (a parse error, or an error
+   * value the user typed), there is no `FormulaVertex` to serve as a lazily-resolved `root`, so
+   * the address has to be recorded on the value itself. A recorded address is a snapshot and does
+   * go stale: the cell that read it caches this instance, and a later row or column change that
+   * merely shifts that cell does not recompute it. The `version` is what makes the snapshot
+   * repairable — it names the point in `LazilyTransformingAstService`'s history the address was
+   * true at, so `Exporter` can replay the intervening transformations over it and report where the
+   * origin sits now. See {@link LazilyTransformingAstService.applyTransformationsToAddress}.
+   *
+   * @param {SimpleCellAddress} address - the address the error was read from
+   * @param {number} version - the transformation version that address was current at
+   *
+   * @internal
+   */
+  public withOriginAddress(address: SimpleCellAddress, version: number): CellError {
+    if (this.originAddress !== undefined) {
+      return this
+    }
+    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version, this.originLocked)
+  }
+
+  /**
+   * Replaces the recorded origin address with the same origin expressed at a later transformation
+   * version. Used before old transformations are discarded, so that a cached copy of a static
+   * error can still be moved by the transformations that follow.
+   *
+   * @param {SimpleCellAddress} address - the origin address as it is at `version`
+   * @param {number} version - the transformation version that address is current at
+   * @internal
+   */
+  public withRebasedOriginAddress(address: SimpleCellAddress, version: number): CellError {
+    return new CellError(this.type, this.message, this.root, this.originFunction, this.argumentIndex, this.propagated, address, version, this.originLocked)
   }
 
   /**
@@ -167,7 +308,7 @@ export class CellError {
 
   public attachRootVertex(vertex: FormulaVertex): CellError {
     if (this.root === undefined) {
-      return new CellError(this.type, this.message, vertex)
+      return new CellError(this.type, this.message, vertex, this.originFunction, this.argumentIndex, this.propagated, this.originAddress, this.originAddressVersion, this.originLocked)
     } else {
       return this
     }

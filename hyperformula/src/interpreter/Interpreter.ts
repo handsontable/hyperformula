@@ -85,7 +85,7 @@ export class Interpreter {
   }
 
   public evaluateAst(ast: Ast, state: InterpreterState): InterpreterValue {
-    return this.postprocess(this.evaluateAstWithoutPostprocessing(ast, state), state)
+    return this.postprocess(this.evaluateAstWithoutPostprocessing(ast, state), ast, state)
   }
 
   /**
@@ -99,7 +99,7 @@ export class Interpreter {
       return this.evaluateAst(ast, state)
     }
     const value = this.callFunction(ast, state, true)
-    return value instanceof SimpleRangeValue && !value.isAdHoc() ? value : this.postprocess(value, state)
+    return value instanceof SimpleRangeValue && !value.isAdHoc() ? value : this.postprocess(value, ast, state)
   }
 
   /**
@@ -302,7 +302,8 @@ export class Interpreter {
       }
       case AstNodeType.ERROR_WITH_RAW_INPUT:
       case AstNodeType.ERROR: {
-        return ast.error
+        // Written into the formula rather than produced by a function, so it keeps no origin.
+        return ast.error.asOriginLocked()
       }
     }
   }
@@ -310,13 +311,20 @@ export class Interpreter {
   /**
    * Applies to the value of an AST node the rules every value follows: a number that overflows becomes #NUM!, -0
    * becomes 0, a range of one cell becomes the value of that cell (except a range from INDIRECT whose cells are not
-   * read yet; see below), and an error remembers the formula it comes from.
+   * read yet; see below), and an error remembers the function or operator that produced it and the formula it comes
+   * from.
+   *
+   * @param {InterpreterValue} value - the value of the node
+   * @param {Ast} ast - the node, whose function or operator becomes the origin of an error
+   * @param {InterpreterState} state - the state of the evaluation the node is part of
    */
-  private postprocess(value: InterpreterValue, state: InterpreterState): InterpreterValue {
+  private postprocess(value: InterpreterValue, ast: Ast, state: InterpreterState): InterpreterValue {
     let val = value
     if (isExtendedNumber(val)) {
       if (isNumberOverflow(getRawValue(val))) {
-        return new CellError(ErrorType.NUM, ErrorMessage.NaN)
+        // Assigned rather than returned, so an overflow error reaches the same postprocessing
+        // as every other result below and gets an origin and a root like anything else.
+        val = new CellError(ErrorType.NUM, ErrorMessage.NaN)
       } else {
         val = cloneNumber(val, fixNegativeZero(getRawValue(val)))
       }
@@ -327,6 +335,9 @@ export class Interpreter {
     // is the whole formula.
     if (val instanceof SimpleRangeValue && val.height() === 1 && val.width() === 1 && !val.hasPendingReadHook()) {
       [[val]] = val.data
+    }
+    if (val instanceof CellError) {
+      val = stampOriginForAstNode(val, ast)
     }
     return wrapperForRootVertex(val, state.formulaVertex)
   }
@@ -528,7 +539,7 @@ export class Interpreter {
           if (i1 < arg1.height() && i2 < arg2.height() && j1 < arg1.width() && j2 < arg2.width()) {
             ret[i][j] = op(arg1.data[i1][j1], arg2.data[i2][j2])
           } else {
-            ret[i][j] = new CellError(ErrorType.NA)
+            ret[i][j] = new CellError(ErrorType.NA, ErrorMessage.NoBroadcastValue)
           }
         }
       }
@@ -559,7 +570,74 @@ function binaryErrorWrapper<T extends InterpreterValue>(op: (arg1: T, arg2: T) =
 
 function wrapperForRootVertex(val: InterpreterValue, vertex?: FormulaVertex): InterpreterValue {
   if (val instanceof CellError && vertex !== undefined) {
-    return val.attachRootVertex(vertex)
+    // A propagated error was read from another cell, so this cell is not its origin.
+    return val.propagated ? val : val.attachRootVertex(vertex)
   }
   return val
+}
+
+/**
+ * The name recorded as an error's `originFunction` when evaluating this AST node is what produced
+ * it: the canonical function name for a call, or the operator as it is written in a formula, such
+ * as `+`, `/`, `&` or `%`. Unary and binary minus are both `-`, and unary plus is `+`. Any other
+ * node type returns undefined and leaves whatever origin the value already carries untouched;
+ * an `ERROR` or `ERROR_WITH_RAW_INPUT` node instead locks its error with no origin at all.
+ *
+ * @param {Ast} ast - the node being evaluated
+ */
+function originNameForAstNode(ast: Ast): Maybe<string> {
+  switch (ast.type) {
+    case AstNodeType.FUNCTION_CALL:
+      return ast.procedureName
+    case AstNodeType.CONCATENATE_OP:
+      return '&'
+    case AstNodeType.EQUALS_OP:
+      return '='
+    case AstNodeType.NOT_EQUAL_OP:
+      return '<>'
+    case AstNodeType.GREATER_THAN_OP:
+      return '>'
+    case AstNodeType.LESS_THAN_OP:
+      return '<'
+    case AstNodeType.GREATER_THAN_OR_EQUAL_OP:
+      return '>='
+    case AstNodeType.LESS_THAN_OR_EQUAL_OP:
+      return '<='
+    case AstNodeType.PLUS_OP:
+      return '+'
+    case AstNodeType.MINUS_OP:
+      return '-'
+    case AstNodeType.TIMES_OP:
+      return '*'
+    case AstNodeType.POWER_OP:
+      return '^'
+    case AstNodeType.DIV_OP:
+      return '/'
+    case AstNodeType.PLUS_UNARY_OP:
+      return '+'
+    case AstNodeType.MINUS_UNARY_OP:
+      return '-'
+    case AstNodeType.PERCENT_OP:
+      return '%'
+    default:
+      return undefined
+  }
+}
+
+/**
+ * Stamps the origin function on an error, once per evaluation.
+ *
+ * Placed in `postprocess`, the single postprocessing tail of `evaluateAst` and `evaluateReference`, rather than in
+ * each `switch` case, so it
+ * also catches the overflow guard's freshly-minted error, and so no case can be forgotten. Every
+ * nested sub-expression runs its own `evaluateAst` first, so an inner error is always stamped
+ * before an outer function could overwrite it — and `withOrigin` is a no-op once set anyway, as
+ * it is for an error the formula contains as an error node, which is locked with no origin.
+ *
+ * @param {CellError} val - the error produced by this evaluation
+ * @param {Ast} ast - the node being evaluated
+ */
+function stampOriginForAstNode(val: CellError, ast: Ast): CellError {
+  const originName = originNameForAstNode(ast)
+  return originName === undefined ? val : val.withOrigin(originName)
 }

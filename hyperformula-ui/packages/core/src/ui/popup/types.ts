@@ -53,7 +53,7 @@ export interface SuggestionItem {
 }
 
 /**
- * ARIA combobox state the suggestions popup reports so the host input can mirror it.
+ * Listbox state the suggestions popup reports so the host input can point at it.
  *
  * @category Popups
  */
@@ -155,4 +155,28 @@ export interface PopupsOptions {
   suggestions?: SuggestionsOptions & PopupHostOption;
   fnHelp?: FunctionHelpOptions & PopupHostOption;
   error?: ErrorOptions;
+}
+
+/**
+ * A formula error read for display: the error code as the title, and the engine's message.
+ *
+ * @category Popups
+ */
+export interface CellErrorDetails {
+  /** The error code, for example `#NAME?`. */
+  title: string;
+
+  /**
+   * The engine's full message, for example `Function name FOO not recognized.`, for visible
+   * text. It is not shortened: a parse error lists every expected token over many lines. Left
+   * out when the engine gives none, as for a bare `#DIV/0!`.
+   */
+  description?: string;
+
+  /**
+   * The first sentence of the message, at most 120 characters, for a screen reader: the text
+   * the builder's own hidden cell description uses, for example `Parsing error.` for `=1+`.
+   * Left out when the engine gives no message.
+   */
+  accessibleDescription?: string;
 }

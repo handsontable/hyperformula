@@ -218,6 +218,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
         {argumentType: FunctionArgumentType.STRING, optionalArg: true}
       ],
       doesNotNeedArgumentsToBeComputed: true,
+      isDependentOnSheetStructureChange: true,
       vectorizationForbidden: true,
     },
     'SHEETS': {
@@ -249,9 +250,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
   public errortype(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
     return this.runFunction(ast.args, state, this.metadata('ERROR.TYPE'), (arg: InternalScalarValue) => {
       if (!(arg instanceof CellError)) {
-        return new CellError(ErrorType.NA)
+        return new CellError(ErrorType.NA, ErrorMessage.ErrorTypeNotError)
       }
-      return ERROR_TYPE_CODES[arg.type] ?? new CellError(ErrorType.NA)
+      return ERROR_TYPE_CODES[arg.type] ?? new CellError(ErrorType.NA, ErrorMessage.ErrorTypeNoCode)
     })
   }
 
@@ -803,11 +804,13 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
    *
    * Returns #N/A!
    *
-   * @param _ast
-   * @param _state
+   * @param ast
+   * @param state
    */
-  public na(_ast: ProcedureAst, _state: InterpreterState): CellError {
-    return new CellError(ErrorType.NA)
+  public na(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
+    return this.runFunction(ast.args, state, this.metadata('NA'),
+      () => new CellError(ErrorType.NA, ErrorMessage.NaFunction)
+    )
   }
 
   /**
