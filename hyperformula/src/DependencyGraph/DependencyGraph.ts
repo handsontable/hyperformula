@@ -490,6 +490,12 @@ export class DependencyGraph {
   }
 
   public moveCells(sourceRange: AbsoluteCellRange, toRight: number, toBottom: number, toSheet: number) {
+    // A move onto the source's own address changes nothing. The loop below
+    // would find each moved vertex at its own target and remove it from the graph.
+    if (toRight === 0 && toBottom === 0 && toSheet === sourceRange.sheet) {
+      return
+    }
+
     for (const sourceAddress of sourceRange.addressesWithDirection(toRight, toBottom, this)) {
       const targetAddress = simpleCellAddress(toSheet, sourceAddress.col + toRight, sourceAddress.row + toBottom)
       let sourceVertex = this.addressMapping.getCell(sourceAddress)
