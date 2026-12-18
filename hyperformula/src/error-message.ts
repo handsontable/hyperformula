@@ -20,6 +20,8 @@ export class ErrorMessage {
   public static ArrayDimensions = 'Array dimensions are not compatible.'
   public static NoBroadcastValue = 'Operand ranges cannot be broadcast to a common size, so this position has no value.'
   public static PoolDimensions = 'Range dimensions are not compatible with the window size and the stride.'
+  public static SingularMatrix = 'Matrix is singular.'
+  public static SquareMatrix = 'Matrix must be square.'
   public static NoSpaceForArrayResult = 'No space for array result.'
   public static ArraySourceRemoved = 'Source cell of the array result was overwritten or removed.'
   public static OutsideArrayResult = 'Position is outside the array result of this formula.'
