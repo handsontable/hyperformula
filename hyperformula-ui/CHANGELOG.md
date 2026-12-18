@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Added the `showErrorPopup` option to `FormulaBuilder`, so a grid can show formula errors in its own popup, and `cellErrorDetails()`, which reads an error value as `{ title, description, accessibleDescription }`. The builder still announces errors on commit. [#1961](https://github.com/handsontable/hyperformula/pull/1961)
 - Added the `referenceLimits` option (`maxColumns`, `maxRows`) to `FormulaBarCell`, so its idle view colors only references within the sheet size. [#1931](https://github.com/handsontable/hyperformula/pull/1931)
 
 ### Fixed
