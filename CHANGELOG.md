@@ -38,6 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed `undo()` leaving an array formula in the sheet after a single `setCellContents()` call that entered the formula and also wrote into its spill range. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 - Fixed a range formula, such as `=SUM(A1:A3)`, returning a stale value or an error after an array formula that spilled into its cells was replaced, cleared, or undone. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
 - Fixed `addRows()` and `addColumns()` throwing an error when rows or columns were added across a spilled array that a range reads, and formulas that read the cells the array leaves past its end not updating. [#1714](https://github.com/handsontable/hyperformula/pull/1714)
+- Fixed `moveCells`, and `cut` followed by `paste`, onto the cells' own address leaving formulas that read the cells with their old values, and making a later `undo()`, `removeRows()`, `clearSheet()` or new formula in those cells throw an error. [#1964](https://github.com/handsontable/hyperformula/pull/1964)
 
 ## [4.0.0] - 2026-12-02
 
