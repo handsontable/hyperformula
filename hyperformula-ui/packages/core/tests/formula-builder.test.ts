@@ -396,6 +396,143 @@ describe("FormulaBuilder", () => {
     });
   });
 
+  describe("showErrorPopup", () => {
+    const nameError = {
+      type: "NAME",
+      value: "#NAME?",
+      message: "Function name FOO not recognized.",
+    };
+    let hostRoot: HTMLDivElement;
+    let hostBuilder: FormulaBuilder;
+
+    function mutationsDelivered(): Promise<void> {
+      return new Promise((resolve) => setTimeout(resolve));
+    }
+
+    function popupIsShown(): boolean {
+      const popups = document.body.querySelectorAll<HTMLElement>(sel(CN.errorPopup));
+
+      return Array.from(popups).some((popup) => !popup.hidden);
+    }
+
+    function addErrorCell(root: HTMLElement, owner: FormulaBuilder): HTMLElement {
+      const cell = document.createElement("td");
+
+      root.appendChild(cell);
+      owner.markCell(cell, nameError);
+
+      return cell;
+    }
+
+    beforeEach(() => {
+      hostRoot = document.createElement("div");
+      document.body.appendChild(hostRoot);
+      hostBuilder = new FormulaBuilder({ rootEl: hostRoot, showErrorPopup: false });
+    });
+
+    afterEach(() => {
+      hostBuilder.destroy();
+    });
+
+    it("shows no error popup on hover or focus of an error cell when false", () => {
+      const cell = addErrorCell(hostRoot, hostBuilder);
+
+      cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(popupIsShown()).toBe(false);
+    });
+
+    it("adds no description to an error cell when false", async () => {
+      const cell = addErrorCell(hostRoot, hostBuilder);
+
+      await mutationsDelivered();
+
+      expect(cell.getAttribute("aria-describedby")).toBeNull();
+      expect(document.body.querySelector("[id*='-description-']")).toBeNull();
+    });
+
+    it("still marks the error cell when false", () => {
+      const cell = addErrorCell(hostRoot, hostBuilder);
+
+      expect(cell.classList.contains(CN.cellError)).toBe(true);
+      expect(cell.dataset.hfeError).toBe("#NAME? — Function name FOO not recognized.");
+      expect(cell.getAttribute("aria-invalid")).toBe("true");
+    });
+
+    it("warns once that popups.error has no effect when false", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const options = {
+        rootEl: hostRoot,
+        showErrorPopup: false,
+        popups: { error: { showClose: true } },
+      };
+      const builders = [new FormulaBuilder(options), new FormulaBuilder(options)];
+
+      try {
+        expect(warn.mock.calls.map(([message]) => message)).toEqual([
+          "FormulaBuilder: popups.error has no effect while showErrorPopup is false",
+        ]);
+      } finally {
+        for (const owned of builders) {
+          owned.destroy();
+        }
+
+        warn.mockRestore();
+      }
+    });
+
+    it("does not warn about popups.error while the popup is shown", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const shown = new FormulaBuilder({
+        rootEl: hostRoot,
+        popups: { error: { showClose: true } },
+      });
+
+      try {
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        shown.destroy();
+        warn.mockRestore();
+      }
+    });
+
+    it("still clears the mark when false", () => {
+      const cell = addErrorCell(hostRoot, hostBuilder);
+
+      hostBuilder.markCell(cell, 4);
+
+      expect(cell.classList.contains(CN.cellError)).toBe(false);
+      expect(cell.dataset.hfeError).toBeUndefined();
+      expect(cell.getAttribute("aria-invalid")).toBeNull();
+    });
+
+    it("keeps the error popup and the description by default", async () => {
+      hostBuilder.destroy();
+
+      const cell = addErrorCell(rootEl, builder);
+
+      await mutationsDelivered();
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(popupIsShown()).toBe(true);
+      expect(cell.getAttribute("aria-describedby")).not.toBeNull();
+    });
+
+    it("keeps the error popup and the description when true", async () => {
+      hostBuilder.destroy();
+      hostBuilder = new FormulaBuilder({ rootEl: hostRoot, showErrorPopup: true });
+
+      const cell = addErrorCell(hostRoot, hostBuilder);
+
+      await mutationsDelivered();
+      cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+
+      expect(popupIsShown()).toBe(true);
+      expect(cell.getAttribute("aria-describedby")).not.toBeNull();
+    });
+  });
+
   describe("destroy", () => {
     it("removes the popup portal from the document", () => {
       const portal = document.querySelector(sel(CN.popupPortal)) as HTMLElement;
@@ -892,6 +1029,26 @@ describe("FormulaBuilder", () => {
       });
 
       expect(liveRegionText()).toBe("Error in A1: #N/A — value not found.");
+    });
+
+    it("still announces a commit error when showErrorPopup is false", () => {
+      scoped = new FormulaBuilder({
+        rootEl: host,
+        adapter,
+        hyperformula: engine as never,
+        showErrorPopup: false,
+        onCommit: () => {
+          engine.setCellValue(0, 0, {
+            type: "NAME",
+            value: "#NAME?",
+            message: "Function name BAR not recognized",
+          });
+        },
+      });
+      scoped.openEditor(mount, "=BAR()");
+      press(mount, "Enter");
+
+      expect(liveRegionText()).toBe("Error in A1: #NAME? — Function name BAR not recognized.");
     });
 
     it("appends a dependent-error count when the commit breaks other cells", () => {
