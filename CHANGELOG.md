@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - Changed `XLOOKUP` with `search_mode` 2 or -2 to find more exact matches in a range that is not sorted, e.g. 3 in 5, 1, 3, 2, 4, where it returned no match before. The result on unsorted data is still not guaranteed. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
+- Changed the cell errors the engine produces, including invalidated references, circular references and error values typed into a formula, to carry a message describing their cause. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 
 ### Added
 
@@ -19,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Added `TEXTBEFORE` and `TEXTAFTER`, which return the text before or after a delimiter, and `TEXTSPLIT`, which splits text into rows and columns. `TEXTSPLIT` spills only when every argument but `pad_with` is a constant, because result dimensions are determined before evaluation. [#1792](https://github.com/handsontable/hyperformula/pull/1792)
 - Added the `SORTBY`, `XMATCH` and `LOOKUP` functions. [#1806](https://github.com/handsontable/hyperformula/pull/1806)
 - Added the `TOROW` and `TOCOL` dynamic-array functions. [#1828](https://github.com/handsontable/hyperformula/pull/1828)
+- Added the `MUNIT`, `MDETERM` and `MINVERSE` matrix functions: the identity matrix, the determinant and the inverse of a square matrix. [#1817](https://github.com/handsontable/hyperformula/pull/1817)
+- Added `DetailedCellError.hasMessage`, so a consumer can tell a cell error that never carried a message (e.g. a custom function that omitted one) apart from one with a deliberately empty message — both previously surfaced identically as `message: ''`. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
+- Added `DetailedCellError.originFunction` and `DetailedCellError.argumentIndex`, which name what produced a cell error (a function, an operator, or a source such as `reference` or `parser`) and, when it failed to coerce an argument, that argument's position as written. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 
 ### Fixed
 
@@ -27,6 +31,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed array formulas loaded with `buildFromArray` or `buildFromSheets` never recalculating for a volatile function (`RAND`, `RANDBETWEEN`, `NOW`, `TODAY`), or for `ROW` and `COLUMN` after rows or columns are added or removed. [#1933](https://github.com/handsontable/hyperformula/pull/1933)
 - Fixed 31 December of some years (e.g. 2036, 2040 and 2069) converting to day 0 of January of the next year when `leapYear1900` is `true`, so that `=DAY(DATE(2036, 12, 31))` returned `0` instead of `31` and `=EOMONTH(DATE(2036, 12, 31), 0)` returned 31 January 2037 instead of 31 December 2036. [#1793](https://github.com/handsontable/hyperformula/issues/1793)
 - Fixed percentage scaling in `TEXT`: `TEXT(0.0123,"0.00%")` now returns `1.23%` instead of `0.01%`. Quoted or escaped percent signs remain literal. Remove manual multiplication by 100 used to work around the previous behavior. [#1776](https://github.com/handsontable/hyperformula/pull/1776)
+- Fixed `moveCells`, and `cut` followed by `paste`, to another sheet making formulas read the wrong sheet, which gave wrong values or made the move or a later edit throw an error. A formula that stays now names the new sheet in references to the moved cells (`=A1*2` becomes `=Sheet2!A1*2`), and a moved formula names the old sheet in references to cells that stay (`=F1*3` becomes `=Sheet1!F1*3`). [#1960](https://github.com/handsontable/hyperformula/pull/1960)
+- Fixed formulas failing after `moveCells`, or `cut` followed by `paste`, moved a range onto exactly the cells another formula's range reads: a later edit threw an error or left a stale value. [#1954](https://github.com/handsontable/hyperformula/pull/1954)
+- Fixed `moveCells`, and `cut` followed by `paste`, throwing an error after moving cells that include an empty one to another sheet, which also left nothing to undo. [#1951](https://github.com/handsontable/hyperformula/pull/1951)
+- Fixed the `ERF` function losing precision near zero and the `ERFC` function losing it for large arguments, which also corrected `NORM.INV`, `NORM.S.INV` and `LOGNORM.INV` in the tails (e.g. `=NORM.S.INV(1e-20)` now returns `-9.2623400898` instead of `-9.1468519416`). [#1795](https://github.com/handsontable/hyperformula/pull/1795)
+- Fixed `ROW`, `COLUMN` and `SHEET` keeping their old result after `moveCells`, or `cut` followed by `paste`, moved the cell they point at, and `FORMULATEXT` keeping the old text of a formula whose references moved. [#1959](https://github.com/handsontable/hyperformula/pull/1959)
+- Fixed `SEQUENCE` returning `#VALUE!` for a number of rows or columns written in parentheses: `=SEQUENCE((3))` now returns 1, 2 and 3 in one column instead of `#VALUE!`. [#1817](https://github.com/handsontable/hyperformula/pull/1817)
+- Fixed `moveCells`, and `cut` followed by `paste`, onto the cells' own address leaving formulas that read the cells with their old values, and making a later `undo()`, `removeRows()`, `clearSheet()` or new formula in those cells throw an error. [#1964](https://github.com/handsontable/hyperformula/pull/1964)
+- Fixed `DetailedCellError.address` for a typed-in error, an unparsable formula, or an overflow such as `=10^308*10`: the cell and every formula reading it now report the error's own cell, instead of none and each reader's own address. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
+- Fixed `#SPILL!` errors reporting no address; their `address` is now the cell whose array result could not spill. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
+- Fixed reading a formula cell's value before it was computed throwing a plain `Error` that did not say which cell it was; it now throws `CellValueNotComputedError`, which carries the cell's address. [#444](https://github.com/handsontable/hyperformula/issues/444)
 
 ## [4.0.0] - 2026-12-02
 

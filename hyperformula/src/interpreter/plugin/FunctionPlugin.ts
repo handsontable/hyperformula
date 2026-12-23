@@ -91,7 +91,7 @@ export interface FunctionMetadata {
    * Engine.
    *
    * If set to `true`, the function gets recalculated with each sheet shape change
-   * (e.g., when adding/removing rows or columns).
+   * (e.g., when adding/removing rows or columns, or moving cells).
    */
   isDependentOnSheetStructureChange?: boolean,
 
@@ -317,25 +317,66 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     return this.arraySizePredictor.checkArraySizeForAst(ast, state)
   }
 
-  protected listOfScalarValues(asts: Ast[], state: InterpreterState): [InternalScalarValue, boolean, boolean][] {
-    const ret: [InternalScalarValue, boolean, boolean][] = []
-    for (const argAst of asts) {
+  /**
+   * Flattens the arguments into scalars, expanding any range into its values.
+   *
+   * The optional fourth element of each tuple is the index of the argument as written in the
+   * formula that the scalar came from. Every value expanded out of one range keeps that range's
+   * own index, so an error names the argument rather than its position in this flattened list:
+   * `=AND(A1:A3,"x")` blames argument 1, not entry 3. An override that returns three-element
+   * tuples still works; each value then counts as its own argument.
+   */
+  protected listOfScalarValues(asts: Ast[], state: InterpreterState): [InternalScalarValue, boolean, boolean, number?][] {
+    const ret: [InternalScalarValue, boolean, boolean, number?][] = []
+    asts.forEach((argAst, argumentIndex) => {
       const isSyntacticallyEmpty = argAst.type === AstNodeType.EMPTY
       const value = this.evaluateAst(argAst, state)
       if (value instanceof SimpleRangeValue) {
         for (const scalarValue of value.valuesFromTopLeftCorner()) {
-          ret.push([scalarValue, true, isSyntacticallyEmpty])
+          ret.push([scalarValue, true, isSyntacticallyEmpty, argumentIndex])
         }
       } else {
-        ret.push([value, false, isSyntacticallyEmpty])
+        ret.push([value, false, isSyntacticallyEmpty, argumentIndex])
       }
-    }
+    })
     return ret
   }
 
   protected coerceScalarToNumberOrError = (arg: InternalScalarValue): ExtendedNumber | CellError => this.arithmeticHelper.coerceScalarToNumberOrError(arg)
 
   protected coerceScalarToNumberRejectingBooleans = (arg: InternalScalarValue): ExtendedNumber | CellError => this.arithmeticHelper.coerceScalarToNumberRejectingBooleans(arg)
+
+  /**
+   * Reads a number written directly in a formula, with an optional sign and any parentheses around it, such as `3`,
+   * `+3`, `-3` or `(3)`, and, when `textAsNumber` is given, a text literal in the same places, such as `"3"` or
+   * `+("3")`. A function whose result size depends on an argument uses it to predict that size before the formula is
+   * evaluated.
+   *
+   * @param node - an argument of a function call
+   * @param textAsNumber - reads a text literal as a number, or returns undefined when the text is not a number;
+   * without it, text is not read
+   * @returns the number, or undefined when the argument is anything else and its value is known only after evaluation,
+   * or when `textAsNumber` does not read its text as a number
+   */
+  protected signedNumberLiteral(node: Ast, textAsNumber?: (text: string) => Maybe<number>): Maybe<number> {
+    if (node.type === AstNodeType.PARENTHESIS) {
+      return this.signedNumberLiteral(node.expression, textAsNumber)
+    }
+    if (node.type === AstNodeType.NUMBER) {
+      return node.value
+    }
+    if (node.type === AstNodeType.STRING && textAsNumber !== undefined) {
+      return textAsNumber(node.value)
+    }
+    if (node.type === AstNodeType.PLUS_UNARY_OP || node.type === AstNodeType.MINUS_UNARY_OP) {
+      const operand = this.signedNumberLiteral(node.value, textAsNumber)
+      if (operand === undefined) {
+        return undefined
+      }
+      return node.type === AstNodeType.MINUS_UNARY_OP ? -operand : operand
+    }
+    return undefined
+  }
 
   protected coerceToType(arg: InterpreterValue, coercedType: FunctionArgument, state: InterpreterState): Maybe<InterpreterValue | complex | RawNoErrorScalarValue> {
     let ret
@@ -433,6 +474,10 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     const argumentValues: InterpreterValue[] = evaluatedArguments.map(([value]) => value)
     const argumentIgnorableFlags = evaluatedArguments.map(([, ignorable]) => ignorable)
     const syntacticallyEmptyFlags = evaluatedArguments.map(([, , empty]) => empty)
+    // Which argument each value came from. Identical to the position in this list unless a
+    // range was expanded above; an override of `listOfScalarValues` or `evaluateArguments`
+    // that returns three-element tuples yields undefined here, and the position is used.
+    const sourceArgumentIndexes = evaluatedArguments.map(([, , , index]) => index)
     const argumentMetadata = this.buildMetadataForEachArgumentValue(argumentValues.length, metadata)
     const isVectorizationOn = state.arraysFlag && !metadata.vectorizationForbidden
 
@@ -444,13 +489,13 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
 
     if (resultArrayHeight === 1 && resultArrayWidth === 1) {
       const vectorizedArguments = this.vectorizeAndBroadcastArgumentsIfNecessary(isVectorizationOn, argumentValues, argumentMetadata, 0, 0)
-      return this.calculateSingleCellOfResultArray(state, vectorizedArguments, argumentMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags, functionImplementation, metadata.returnNumberType)
+      return this.calculateSingleCellOfResultArray(state, vectorizedArguments, argumentMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags, functionImplementation, metadata.returnNumberType, sourceArgumentIndexes)
     }
 
     const resultArray: InternalScalarValue[][] = [ ...Array(resultArrayHeight).keys() ].map(row =>
       [ ...Array(resultArrayWidth).keys() ].map(col => {
         const vectorizedArguments = this.vectorizeAndBroadcastArgumentsIfNecessary(isVectorizationOn, argumentValues, argumentMetadata, row, col)
-        const result = this.calculateSingleCellOfResultArray(state, vectorizedArguments, argumentMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags, functionImplementation, metadata.returnNumberType)
+        const result = this.calculateSingleCellOfResultArray(state, vectorizedArguments, argumentMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags, functionImplementation, metadata.returnNumberType, sourceArgumentIndexes)
 
         if (result instanceof SimpleRangeValue) {
           throw new Error('Function returning array cannot be vectorized.')
@@ -471,8 +516,9 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     syntacticallyEmptyFlags: boolean[],
     functionImplementation: (...arg: any) => InterpreterValue,
     returnNumberType: NumberType | undefined,
+    sourceArgumentIndexes: Maybe<number>[] = [],
   ): RawInterpreterValue {
-    const coercedArguments = this.coerceArgumentsToRequiredTypes(state, vectorizedArguments, argumentsMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags)
+    const coercedArguments = this.coerceArgumentsToRequiredTypes(state, vectorizedArguments, argumentsMetadata, argumentIgnorableFlags, syntacticallyEmptyFlags, sourceArgumentIndexes)
 
     if (coercedArguments instanceof CellError) {
       return coercedArguments
@@ -488,8 +534,12 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     argumentsMetadata: FunctionArgument[],
     argumentIgnorableFlags: boolean[],
     syntacticallyEmptyFlags: boolean[],
+    sourceArgumentIndexes: Maybe<number>[] = [],
   ):  CellError | Maybe<InterpreterValue | complex | RawNoErrorScalarValue>[] {
     const coercedArguments: Maybe<InterpreterValue | complex | RawNoErrorScalarValue>[] = []
+    // The argument as written in the formula. It equals the position in this loop only when no
+    // range was expanded: a range counts as one argument, however many cells it covers.
+    const writtenArgumentIndex = (i: number): number => sourceArgumentIndexes[i] ?? i
 
     for (let i = 0; i < argumentsMetadata.length; i++) {
       const argumentMetadata = argumentsMetadata[i]
@@ -512,11 +562,11 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
       const coercedValue = this.coerceToType(argumentValue, argumentMetadata, state)
 
       if (coercedValue === undefined && !argumentIgnorableFlags[i]) {
-        return new CellError(ErrorType.VALUE, ErrorMessage.WrongType)
+        return new CellError(ErrorType.VALUE, ErrorMessage.WrongType).withArgumentIndex(writtenArgumentIndex(i))
       }
 
       if (coercedValue instanceof CellError && argumentMetadata.argumentType !== FunctionArgumentType.SCALAR) {
-        return coercedValue
+        return coercedValue.withArgumentIndex(writtenArgumentIndex(i))
       }
 
       coercedArguments.push(coercedValue)
@@ -540,10 +590,10 @@ export abstract class FunctionPlugin implements FunctionPluginTypecheck<Function
     return argumentValue.data[targetRowNum]?.[targetColNum]
   }
 
-  protected evaluateArguments(args: Ast[], state: InterpreterState, metadata: FunctionMetadata): [InterpreterValue, boolean, boolean][] {
+  protected evaluateArguments(args: Ast[], state: InterpreterState, metadata: FunctionMetadata): [InterpreterValue, boolean, boolean, number?][] {
     return metadata.expandRanges
       ? this.listOfScalarValues(args, state)
-      : args.map((ast) => [this.evaluateAst(ast, state), false, ast.type === AstNodeType.EMPTY])
+      : args.map((ast, argumentIndex) => [this.evaluateAst(ast, state), false, ast.type === AstNodeType.EMPTY, argumentIndex])
   }
 
   protected buildMetadataForEachArgumentValue(numberOfArgumentValuesPassed: number, metadata: FunctionMetadata): FunctionArgument[] {
