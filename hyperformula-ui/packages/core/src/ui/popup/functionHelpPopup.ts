@@ -107,6 +107,7 @@ export class FunctionHelpPopup extends BasePopup {
     this.focusTrap = new FocusTrap(this.root, {
       onExit: () => this.onFocusReturn?.(),
       exitKeys: ["F6"],
+      wrap: false,
     });
     const focusScope = this.events.createScope("fn-help-focus");
 
@@ -166,7 +167,9 @@ export class FunctionHelpPopup extends BasePopup {
     const activeArg = this.clampActive(signature, this.activeIndex);
     const body = createEl("div", { class: CN.fnHelpBody });
 
-    this.root.appendChild(this.renderSignatureRow(signature, activeArg));
+    const signatureRow = this.renderSignatureRow(signature, activeArg);
+
+    this.root.appendChild(signatureRow);
 
     if (signature.example) {
       body.appendChild(
@@ -202,6 +205,8 @@ export class FunctionHelpPopup extends BasePopup {
 
     if (body.childElementCount > 0) {
       body.tabIndex = 0;
+      body.setAttribute("role", "region");
+      body.setAttribute("aria-labelledby", signatureRow.id);
     }
 
     this.root.appendChild(body);
@@ -225,7 +230,7 @@ export class FunctionHelpPopup extends BasePopup {
   }
 
   private renderSignatureRow(signature: FunctionSignature, activeArg: number): HTMLDivElement {
-    const row = createEl("div", { class: CN.fnHelpSignature });
+    const row = createEl("div", { class: CN.fnHelpSignature, id: `${this.root.id}-signature` });
 
     row.appendChild(createEl("span", { class: CN.fnHelpName }, [signature.name]));
     row.appendChild(document.createTextNode("("));

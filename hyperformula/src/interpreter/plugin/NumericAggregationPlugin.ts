@@ -5,7 +5,7 @@
 
 import {AbsoluteCellRange} from '../../AbsoluteCellRange'
 import {CellError, ErrorType} from '../../Cell'
-import {ErrorMessage} from '../../error-message'
+import {ErrorMessage, ErrorOrigin} from '../../error-message'
 import {SheetsNotEqual} from '../../errors'
 import {Maybe} from '../../Maybe'
 import {Ast, AstNodeType, CellRangeAst, ProcedureAst} from '../../parser'
@@ -278,7 +278,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.varSValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.varSValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -288,7 +288,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.varPValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.varPValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -306,7 +306,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.stdevSValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.stdevSValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -316,7 +316,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.stdevPValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.stdevPValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -416,7 +416,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     }
-    return result.averageValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+    return result.averageValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
   }
 
   private doVarS(args: Ast[], state: InterpreterState): InternalScalarValue {
@@ -425,7 +425,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.varSValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.varSValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -435,7 +435,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.varPValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.varPValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -445,7 +445,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.stdevSValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.stdevSValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -455,7 +455,7 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
     if (result instanceof CellError) {
       return result
     } else {
-      return result.stdevPValue() ?? new CellError(ErrorType.DIV_BY_ZERO)
+      return result.stdevPValue() ?? new CellError(ErrorType.DIV_BY_ZERO, ErrorMessage.DivisionByZero)
     }
   }
 
@@ -710,14 +710,14 @@ export class NumericAggregationPlugin extends FunctionPlugin implements Function
       range = AbsoluteCellRange.fromAst(ast, state.formulaAddress)
     } catch (err) {
       if (err instanceof SheetsNotEqual) {
-        return new CellError(ErrorType.REF, ErrorMessage.RangeManySheets)
+        return new CellError(ErrorType.REF, ErrorMessage.RangeManySheets).withOrigin(ErrorOrigin.Reference)
       } else {
         throw err
       }
     }
 
     if (!this.isSheetValid(range)) {
-      return new CellError(ErrorType.REF, ErrorMessage.SheetRef)
+      return new CellError(ErrorType.REF, ErrorMessage.SheetRef).withOrigin(ErrorOrigin.Reference)
     }
 
     const rangeVertex = this.dependencyGraph.getRange(range.start, range.end)

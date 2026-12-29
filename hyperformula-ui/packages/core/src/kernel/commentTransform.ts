@@ -15,6 +15,8 @@ function lexerCacheKey(lexerOptions: Partial<LexerOptions> | undefined): string 
     lexerOptions.argSeparator,
     lexerOptions.arrayColumnSeparator,
     lexerOptions.arrayRowSeparator,
+    lexerOptions.maxColumns,
+    lexerOptions.maxRows,
   ]);
 }
 

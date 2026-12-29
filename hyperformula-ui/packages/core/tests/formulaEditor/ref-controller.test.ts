@@ -289,10 +289,10 @@ describe("FormulaEditor pending-ref lifecycle (RefController)", () => {
 
     typeInto(host, "=SUM(");
     adapter.pickCell(FIRST_CELL);
-    editor.setValue("=SUM(R0C0");
+    editor.setValue("=SUM(A1");
     adapter.pickCell(SECOND_CELL, true);
 
-    expect(editor.getValue()).toBe("=SUM(R0C0,R1C2");
+    expect(editor.getValue()).toBe("=SUM(A1,R1C2");
     destroy();
   });
 

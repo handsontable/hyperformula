@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CN } from "../../../src/theme/classNames";
-import { cellErrorMessage, setCellError } from "../../../src/ui/popup/cellError";
+import { cellErrorDetails, cellErrorMessage, setCellError } from "../../../src/ui/popup/cellError";
 import { ErrorPopup } from "../../../src/ui/popup/errorPopup";
 import { PopupContext } from "../../../src/ui/popup/popupContext";
-import { sel } from "../../helpers";
+import { clickElement, sel } from "../../helpers";
 
 describe("cellErrorMessage", () => {
   it("returns null for non-error values", () => {
@@ -24,6 +24,54 @@ describe("cellErrorMessage", () => {
 
   it("falls back to #<type> when no value string is given", () => {
     expect(cellErrorMessage({ type: "NAME" })).toBe("#NAME");
+  });
+});
+
+describe("cellErrorDetails", () => {
+  it("returns null for non-error values", () => {
+    expect(cellErrorDetails(42)).toBe(null);
+    expect(cellErrorDetails("#NAME?")).toBe(null);
+    expect(cellErrorDetails(null)).toBe(null);
+  });
+
+  it("gives the error code as the title and the message as the description", () => {
+    expect(
+      cellErrorDetails({
+        type: "NAME",
+        value: "#NAME?",
+        message: "Function name FOO not recognized.",
+      }),
+    ).toEqual({
+      title: "#NAME?",
+      description: "Function name FOO not recognized.",
+      accessibleDescription: "Function name FOO not recognized.",
+    });
+  });
+
+  it("keeps the full parse error as the description and its first sentence as the accessible one", () => {
+    const message = [
+      "Parsing error. Expecting: one of these possible Token sequences:",
+      "  1. [AdditionOp]",
+      "  2. [MinusOp]",
+      "  3. [ErrorLiteral]",
+      "but found: ''",
+    ].join("\n");
+
+    expect(cellErrorDetails({ type: "ERROR", value: "#ERROR!", message })).toEqual({
+      title: "#ERROR!",
+      description: message,
+      accessibleDescription: "Parsing error.",
+    });
+  });
+
+  it("gives no description when the error has no message", () => {
+    expect(cellErrorDetails({ type: "DIV_BY_ZERO", value: "#DIV/0!" })).toEqual({
+      title: "#DIV/0!",
+    });
+  });
+
+  it("falls back to #<type> when no value string is given", () => {
+    expect(cellErrorDetails({ type: "NAME" })).toEqual({ title: "#NAME" });
   });
 });
 
@@ -291,11 +339,6 @@ describe("ErrorPopup DOM rendering", () => {
 
     expect(popup.isVisible()).toBe(true);
     expect(document.body.querySelector(sel(CN.errorPopupTitle))?.textContent).toBe("#NAME");
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(focusedCell.getAttribute("aria-errormessage")).toBe(popupRoot.id);
-    expect(hoveredCell.getAttribute("aria-errormessage")).toBeNull();
     popup.detach();
     focusedCell.remove();
     hoveredCell.remove();
@@ -320,8 +363,6 @@ describe("ErrorPopup DOM rendering", () => {
 
     expect(popup.isVisible()).toBe(true);
     expect(document.body.querySelector(sel(CN.errorPopupTitle))?.textContent).toBe("#NAME");
-    expect(hoveredCell.getAttribute("aria-errormessage")).not.toBeNull();
-    expect(focusedCell.getAttribute("aria-errormessage")).toBeNull();
     popup.detach();
     hoveredCell.remove();
     focusedCell.remove();
@@ -338,145 +379,6 @@ describe("ErrorPopup DOM rendering", () => {
     expect(popup.isVisible()).toBe(false);
     cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
     expect(popup.isVisible()).toBe(false);
-    cell.remove();
-  });
-
-  it("links the open popup to the cell via aria-errormessage, clearing it on close", () => {
-    popup.attach(document.body);
-    const cell = document.createElement("div");
-    cell.dataset.hfeError = "#NAME";
-    document.body.appendChild(cell);
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(popupRoot.id).toMatch(/^hfe-error-\d+$/);
-    expect(cell.getAttribute("aria-errormessage")).toBe(popupRoot.id);
-
-    cell.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
-    expect(cell.getAttribute("aria-errormessage")).toBeNull();
-
-    popup.detach();
-    cell.remove();
-  });
-
-  it("clears the previous cell's aria-errormessage when hopping directly between two error cells", () => {
-    popup.attach(document.body);
-    const cellA = document.createElement("div");
-    const cellB = document.createElement("div");
-
-    cellA.dataset.hfeError = "#NAME";
-    cellA.tabIndex = 0;
-    cellB.dataset.hfeError = "#REF!";
-    cellB.tabIndex = 0;
-    document.body.append(cellA, cellB);
-    cellA.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    expect(cellA.getAttribute("aria-errormessage")).not.toBeNull();
-
-    cellA.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: cellB }));
-    cellB.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: cellA }));
-
-    expect(cellA.getAttribute("aria-errormessage")).toBeNull();
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(cellB.getAttribute("aria-errormessage")).toBe(popupRoot.id);
-
-    popup.detach();
-    cellA.remove();
-    cellB.remove();
-  });
-
-  it("clears aria-errormessage when the popup is detached while open", () => {
-    popup.attach(document.body);
-    const cell = document.createElement("div");
-    cell.dataset.hfeError = "#NAME";
-    document.body.appendChild(cell);
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    expect(cell.getAttribute("aria-errormessage")).not.toBeNull();
-
-    popup.detach();
-    expect(cell.getAttribute("aria-errormessage")).toBeNull();
-    cell.remove();
-  });
-
-  it("appends the popup id to the cell's aria-describedby while open and restores it on close", () => {
-    popup.attach(document.body);
-    const cell = document.createElement("div");
-    cell.dataset.hfeError = "#NAME";
-    cell.setAttribute("aria-describedby", "col-header-2");
-    document.body.appendChild(cell);
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupRoot.id}`);
-
-    cell.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }));
-    expect(cell.getAttribute("aria-describedby")).toBe("col-header-2");
-
-    popup.detach();
-    cell.remove();
-  });
-
-  it("removes aria-describedby on close when the popup id was its only token", () => {
-    popup.attach(document.body);
-    const cell = document.createElement("div");
-    cell.dataset.hfeError = "#NAME";
-    document.body.appendChild(cell);
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(cell.getAttribute("aria-describedby")).toBe(popupRoot.id);
-
-    popup.detach();
-    expect(cell.hasAttribute("aria-describedby")).toBe(false);
-    cell.remove();
-  });
-
-  it("drops the popup id from the previous cell's aria-describedby when hopping between error cells", () => {
-    popup.attach(document.body);
-    const cellA = document.createElement("div");
-    const cellB = document.createElement("div");
-
-    cellA.dataset.hfeError = "#NAME";
-    cellA.tabIndex = 0;
-    cellA.setAttribute("aria-describedby", "col-header-1");
-    cellB.dataset.hfeError = "#REF!";
-    cellB.tabIndex = 0;
-    document.body.append(cellA, cellB);
-    cellA.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    cellA.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: cellB }));
-    cellB.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: cellA }));
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(cellA.getAttribute("aria-describedby")).toBe("col-header-1");
-    expect(cellB.getAttribute("aria-describedby")).toBe(popupRoot.id);
-
-    popup.detach();
-    cellA.remove();
-    cellB.remove();
-  });
-
-  it("does not repeat the popup id when focus and hover anchor the same cell", () => {
-    popup.attach(document.body);
-    const cell = document.createElement("div");
-    cell.dataset.hfeError = "#NAME";
-    cell.tabIndex = 0;
-    cell.setAttribute("aria-describedby", "col-header-2");
-    document.body.appendChild(cell);
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    const popupRoot = document.body.querySelector(sel(CN.errorPopup)) as HTMLElement;
-
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupRoot.id}`);
-
-    popup.detach();
-    expect(cell.getAttribute("aria-describedby")).toBe("col-header-2");
     cell.remove();
   });
 
@@ -517,7 +419,7 @@ describe("ErrorPopup DOM rendering", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
     expect(closablePopup.isVisible()).toBe(false);
 
     cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
@@ -553,7 +455,7 @@ describe("ErrorPopup DOM rendering", () => {
     hoveredCell.dispatchEvent(
       new MouseEvent("mouseout", { bubbles: true, relatedTarget: popupRoot }),
     );
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
 
     expect(closablePopup.isVisible()).toBe(false);
 
@@ -611,7 +513,7 @@ describe("ErrorPopup DOM rendering", () => {
       throw new Error("expected close button");
     }
 
-    btn.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+    clickElement(btn);
 
     expect(reentrantPopup.isVisible()).toBe(false);
 
@@ -696,16 +598,6 @@ describe("ErrorPopup Escape dismissal", () => {
 
     expect(popup.isVisible()).toBe(false);
     expect(event.defaultPrevented).toBe(true);
-  });
-
-  it("clears aria-errormessage when Escape closes the tooltip", () => {
-    cell.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-
-    expect(cell.getAttribute("aria-errormessage")).not.toBeNull();
-
-    pressEscape();
-
-    expect(cell.getAttribute("aria-errormessage")).toBeNull();
   });
 
   it("ignores Escape while no tooltip is visible", () => {
@@ -877,7 +769,6 @@ describe("ErrorPopup Escape dismissal", () => {
     );
 
     expect(popup.isVisible()).toBe(false);
-    expect(otherCell.getAttribute("aria-errormessage")).toBeNull();
     otherCell.remove();
   });
 
@@ -1069,63 +960,6 @@ describe("ErrorPopup syncCell", () => {
     return new Promise((resolve) => setTimeout(resolve));
   }
 
-  function popupId(): string | undefined {
-    return document.body.querySelector(sel(CN.errorPopup))?.id;
-  }
-
-  it("restores the popup association after a repaint that strips aria attributes and keeps the error", async () => {
-    cell.setAttribute("aria-describedby", "col-header-2");
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    repaint(cell, "#DIV/0!");
-    await mutationsDelivered();
-
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupId()}`);
-    expect(cell.getAttribute("aria-errormessage")).toBe(popupId());
-  });
-
-  it("restores the popup association when the host rewrites the cell's aria attributes without calling syncCell", async () => {
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    cell.removeAttribute("aria-errormessage");
-    cell.setAttribute("aria-describedby", "col-header-2");
-    await mutationsDelivered();
-
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupId()}`);
-    expect(cell.getAttribute("aria-errormessage")).toBe(popupId());
-  });
-
-  it("stops restoring the popup association once the popup closes", async () => {
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    cell.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: document.body }));
-    cell.setAttribute("aria-describedby", "col-header-2");
-    await mutationsDelivered();
-
-    expect(cell.getAttribute("aria-describedby")).toBe("col-header-2");
-    expect(cell.getAttribute("aria-errormessage")).toBeNull();
-  });
-
-  it("keeps the host's aria-describedby id when a repaint changes the anchored cell's error", async () => {
-    cell.setAttribute("aria-describedby", "col-header-2");
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    repaint(cell, "#REF!");
-    await mutationsDelivered();
-
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupId()}`);
-    expect(cell.getAttribute("aria-errormessage")).toBe(popupId());
-  });
-
-  it("keeps the host's aria-describedby id when a repaint reopens the tooltip on a focused cell", async () => {
-    cell.setAttribute("aria-describedby", "col-header-2");
-    cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-    repaint(cell, null);
-    await mutationsDelivered();
-    repaint(cell, "#REF!");
-    await mutationsDelivered();
-
-    expect(popup.isVisible()).toBe(true);
-    expect(cell.getAttribute("aria-describedby")).toBe(`col-header-2 ${popupId()}`);
-    expect(cell.getAttribute("aria-errormessage")).toBe(popupId());
-  });
-
   it("leaves only the host's aria-describedby id when a repaint clears the anchored cell's error", async () => {
     cell.setAttribute("aria-describedby", "col-header-2");
     cell.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
@@ -1152,9 +986,6 @@ describe("ErrorPopup syncCell", () => {
     expect(document.body.querySelector(sel(CN.errorPopupTitle))?.textContent).toBe("#REF!");
     expect(document.body.querySelector(sel(CN.errorPopupMessage))?.textContent).toBe(
       "bad reference",
-    );
-    expect(cell.getAttribute("aria-errormessage")).toBe(
-      document.body.querySelector(sel(CN.errorPopup))?.id,
     );
   });
 

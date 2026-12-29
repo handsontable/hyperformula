@@ -1,5 +1,5 @@
 /*
- * Not a verbatim copy of the Handsontable docs' file (handsontable/handsontable at 58bd74d,
+ * Not a verbatim copy of the Handsontable docs' file (handsontable/handsontable at 5f32d3e,
  * docs/src/components/DocsAssistant/): its storage keys, starter questions and backend fallback are HyperFormula's.
  * The other files are copies, except for one fix in `MarkdownRendererSimple.tsx` (see `docs/README.md`).
  */
@@ -104,8 +104,9 @@ export const AGENT_LABEL = 'Handsontable Support';
 /** Text of the controls a reader uses to answer Support instead of the bot (SU-1118). */
 export const SUPPORT_UI = {
   replyButton: 'Reply to Support',
-  chip: 'To Support',
-  chipRemove: 'Stop writing to Support',
+  stripTitle: 'Writing to Support',
+  stripBack: 'Back to bot',
+  stripRemove: 'Stop writing to Support',
   placeholder: 'Write to Support...',
   composerLabel: 'Write to Support',
   sentNote: 'Sent to Support. Please wait for a reply.',

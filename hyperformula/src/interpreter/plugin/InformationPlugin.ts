@@ -217,6 +217,7 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
         {argumentType: FunctionArgumentType.STRING, optionalArg: true}
       ],
       doesNotNeedArgumentsToBeComputed: true,
+      isDependentOnSheetStructureChange: true,
       vectorizationForbidden: true,
     },
     'SHEETS': {
@@ -248,9 +249,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
   public errortype(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
     return this.runFunction(ast.args, state, this.metadata('ERROR.TYPE'), (arg: InternalScalarValue) => {
       if (!(arg instanceof CellError)) {
-        return new CellError(ErrorType.NA)
+        return new CellError(ErrorType.NA, ErrorMessage.ErrorTypeNotError)
       }
-      return ERROR_TYPE_CODES[arg.type] ?? new CellError(ErrorType.NA)
+      return ERROR_TYPE_CODES[arg.type] ?? new CellError(ErrorType.NA, ErrorMessage.ErrorTypeNoCode)
     })
   }
 
@@ -538,7 +539,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
       argAst = argAst.expression
     }
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.COLUMN_RANGE) {
-      return argAst.end.col - argAst.start.col + 1
+      const start = argAst.start.toSimpleColumnAddress(state.formulaAddress)
+      const end = argAst.end.toSimpleColumnAddress(state.formulaAddress)
+      return Math.abs(end.col - start.col) + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {
       return 1
     } else if (argAst.type === AstNodeType.ROW_RANGE) {
@@ -590,7 +593,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
       argAst = argAst.expression
     }
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.ROW_RANGE) {
-      return argAst.end.row - argAst.start.row + 1
+      const start = argAst.start.toSimpleRowAddress(state.formulaAddress)
+      const end = argAst.end.toSimpleRowAddress(state.formulaAddress)
+      return Math.abs(end.row - start.row) + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {
       return 1
     } else if (argAst.type === AstNodeType.COLUMN_RANGE) {
@@ -806,11 +811,13 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
    *
    * Returns #N/A!
    *
-   * @param _ast
-   * @param _state
+   * @param ast
+   * @param state
    */
-  public na(_ast: ProcedureAst, _state: InterpreterState): CellError {
-    return new CellError(ErrorType.NA)
+  public na(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
+    return this.runFunction(ast.args, state, this.metadata('NA'),
+      () => new CellError(ErrorType.NA, ErrorMessage.NaFunction)
+    )
   }
 
   /**

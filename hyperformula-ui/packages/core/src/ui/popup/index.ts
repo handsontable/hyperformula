@@ -1,5 +1,5 @@
 export { BasePopup } from "./basePopup";
-export { cellErrorMessage, setCellError } from "./cellError";
+export { cellErrorDetails, cellErrorMessage, setCellError } from "./cellError";
 export type { ErrorPopupOptions } from "./errorPopup";
 export { ErrorPopup } from "./errorPopup";
 export type { FunctionHelpPopupOptions } from "./functionHelpPopup";
@@ -14,6 +14,7 @@ export {
 export { orderSuggestionItems, SuggestionsPopup } from "./suggestionsPopup";
 export type {
   AnchorRect,
+  CellErrorDetails,
   ErrorOptions,
   FunctionHelpOptions,
   LayoutDirection,

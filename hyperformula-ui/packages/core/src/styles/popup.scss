@@ -28,5 +28,6 @@
 .hfe-popup.hfe-popup--hosted {
   position: static;
   width: 100%;
+  max-width: none;
   max-height: none;
 }

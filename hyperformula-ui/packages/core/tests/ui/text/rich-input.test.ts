@@ -50,12 +50,14 @@ describe("RichInput", () => {
     harness.destroy();
   });
 
-  it("exposes the combobox contract on the textarea", () => {
+  it("stays a native multiline textbox that autocompletes from a list", () => {
     const harness = createRichInputHarness();
 
-    expect(harness.textarea.getAttribute("role")).toBe("combobox");
-    expect(harness.textarea.getAttribute("aria-haspopup")).toBe("listbox");
-    expect(harness.textarea.getAttribute("aria-expanded")).toBe("false");
+    expect(harness.textarea.getAttribute("role")).toBeNull();
+    expect(harness.textarea.getAttribute("aria-haspopup")).toBeNull();
+    expect(harness.textarea.getAttribute("aria-expanded")).toBeNull();
+    expect(harness.textarea.getAttribute("aria-controls")).toBeNull();
+    expect(harness.textarea.getAttribute("aria-autocomplete")).toBe("list");
 
     harness.destroy();
   });

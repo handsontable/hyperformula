@@ -146,6 +146,55 @@ describe("fn-help F6 focus scope", () => {
     host.remove();
   });
 
+  it("returns focus to the textarea on Tab past the last focusable in the popup", () => {
+    const { host, popupCtx, textarea, destroy } = createFnHelpHarness();
+
+    typeInto(host, "=SUM(1");
+    textarea.focus();
+    press(host, "F6");
+
+    const popup = fnHelpRoot(popupCtx);
+    const closeButton = popup.querySelector<HTMLElement>(sel(CN.popupClose));
+
+    if (!closeButton) {
+      throw new Error("expected the close button as the last focusable");
+    }
+
+    closeButton.focus();
+    popupKeydown(closeButton, "Tab");
+
+    expect(document.activeElement).toBe(textarea);
+    expect(popup.hidden).toBe(false);
+
+    destroy();
+    host.remove();
+  });
+
+  it("returns focus to the textarea on Shift+Tab before the first focusable in the popup", () => {
+    const { host, popupCtx, textarea, destroy } = createFnHelpHarness();
+
+    typeInto(host, "=SUM(1");
+    textarea.focus();
+    press(host, "F6");
+
+    const popup = fnHelpRoot(popupCtx);
+    const body = popup.querySelector<HTMLElement>(sel(CN.fnHelpBody));
+
+    if (!body || document.activeElement !== body) {
+      throw new Error("expected F6 to focus the popup body");
+    }
+
+    body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }),
+    );
+
+    expect(document.activeElement).toBe(textarea);
+    expect(popup.hidden).toBe(false);
+
+    destroy();
+    host.remove();
+  });
+
   it("closes the popup and returns focus to the textarea on Escape inside the popup", () => {
     const { host, popupCtx, textarea, destroy } = createFnHelpHarness();
 
