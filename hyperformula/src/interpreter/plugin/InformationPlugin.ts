@@ -539,7 +539,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
       argAst = argAst.expression
     }
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.COLUMN_RANGE) {
-      return argAst.end.col - argAst.start.col + 1
+      const start = argAst.start.toSimpleColumnAddress(state.formulaAddress)
+      const end = argAst.end.toSimpleColumnAddress(state.formulaAddress)
+      return Math.abs(end.col - start.col) + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {
       return 1
     } else if (argAst.type === AstNodeType.ROW_RANGE) {
@@ -591,7 +593,9 @@ export class InformationPlugin extends FunctionPlugin implements FunctionPluginT
       argAst = argAst.expression
     }
     if (argAst.type === AstNodeType.CELL_RANGE || argAst.type === AstNodeType.ROW_RANGE) {
-      return argAst.end.row - argAst.start.row + 1
+      const start = argAst.start.toSimpleRowAddress(state.formulaAddress)
+      const end = argAst.end.toSimpleRowAddress(state.formulaAddress)
+      return Math.abs(end.row - start.row) + 1
     } else if (argAst.type === AstNodeType.CELL_REFERENCE) {
       return 1
     } else if (argAst.type === AstNodeType.COLUMN_RANGE) {
