@@ -954,6 +954,8 @@ export class HyperFormula implements TypedEmitter {
   /**
    * Returns [[RawCellContent]] with a serialized content of the cell of a given address: either a cell formula, an explicit value, or an error.
    *
+   * A cell filled by an array formula of another cell has no content of its own, so it is serialized as `null`.
+   *
    * @param {SimpleCellAddress} cellAddress - cell coordinates
    *
    * @throws [[NoSheetWithIdError]] when the given sheet ID does not exist
@@ -2961,7 +2963,7 @@ export class HyperFormula implements TypedEmitter {
         (address) => {
           const row = ((address.row - (offsetsFromTarget ? target : source).start.row) % sourceRange.height() + sourceRange.height()) % sourceRange.height() + source.start.row
           const col = ((address.col - (offsetsFromTarget ? target : source).start.col) % sourceRange.width() + sourceRange.width()) % sourceRange.width() + source.start.col
-          return this._serialization.getCellSerialized({row, col, sheet: sourceRange.sheet}, address)
+          return this._serialization.getCellFillContent({row, col, sheet: sourceRange.sheet}, address)
         }
       )
     )

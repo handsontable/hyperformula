@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Fixed `DetailedCellError.address` for a typed-in error, an unparsable formula, or an overflow such as `=10^308*10`: the cell and every formula reading it now report the error's own cell, instead of none and each reader's own address. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 - Fixed `#SPILL!` errors reporting no address; their `address` is now the cell whose array result could not spill. [#1547](https://github.com/handsontable/hyperformula/issues/1547)
 - Fixed reading a formula cell's value before it was computed throwing a plain `Error` that did not say which cell it was; it now throws `CellValueNotComputedError`, which carries the cell's address. [#444](https://github.com/handsontable/hyperformula/issues/444)
+- Fixed array formulas turning into `#SPILL!` after `rebuildAndRecalculate()`, `updateConfig()`, or loading a serialized sheet back. `getCellSerialized()`, `getSheetSerialized()`, `getAllSheetsSerialized()` and `getRangeSerialized()` now return `null` instead of the spilled value for a cell filled by an array formula of another cell, e.g. `={1,2}` in `A1` serializes to `[['={1,2}']]` instead of `[['={1,2}', 2]]`. [#1745](https://github.com/handsontable/hyperformula/issues/1745)
 
 ## [4.0.0] - 2026-12-02
 

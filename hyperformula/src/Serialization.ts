@@ -61,8 +61,33 @@ export class Serialization {
     return undefined
   }
 
-  public getCellSerialized(address: SimpleCellAddress, targetAddress?: SimpleCellAddress): RawCellContent {
-    return this.getCellFormula(address, targetAddress) ?? this.getRawValue(address)
+  /**
+   * Returns the content that recreates the cell when it is written back to a sheet.
+   *
+   * A cell filled by an array formula of another cell has no content of its own, so it is serialized as empty.
+   * Writing its value back would block the array formula from spilling.
+   *
+   * @param {SimpleCellAddress} address - the cell to serialize
+   */
+  public getCellSerialized(address: SimpleCellAddress): RawCellContent {
+    const formula = this.getCellFormula(address)
+    if (formula !== undefined) {
+      return formula
+    }
+    return this.dependencyGraph.getCell(address) instanceof ArrayFormulaVertex ? null : this.getRawValue(address)
+  }
+
+  /**
+   * Returns the content to write to the target cell when it is filled from the source cell.
+   *
+   * Unlike in `getCellSerialized`, a cell filled by an array formula of another cell gives its value,
+   * because the target cell is not part of that array.
+   *
+   * @param {SimpleCellAddress} source - the cell to fill from
+   * @param {SimpleCellAddress} target - the cell to fill, which relative references in a formula are adjusted to
+   */
+  public getCellFillContent(source: SimpleCellAddress, target: SimpleCellAddress): RawCellContent {
+    return this.getCellFormula(source, target) ?? this.getRawValue(source)
   }
 
   public getCellValue(address: SimpleCellAddress): CellValue {
