@@ -256,6 +256,12 @@ export class MathPlugin extends FunctionPlugin implements FunctionPluginTypechec
     )
   }
 
+  /**
+   * Corresponds to MROUND(number, multiple)
+   *
+   * @param {ProcedureAst} ast - the function call
+   * @param {InterpreterState} state - the interpreter state
+   */
   public mround(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
     return this.runFunction(ast.args, state, this.metadata('MROUND'),
       (nom: number, denom: number) => {
@@ -265,7 +271,8 @@ export class MathPlugin extends FunctionPlugin implements FunctionPluginTypechec
         if ((nom > 0 && denom < 0) || (nom < 0 && denom > 0)) {
           return new CellError(ErrorType.NUM, ErrorMessage.DistinctSigns)
         }
-        return Math.round(nom / denom) * denom
+        // The quotient keeps its floating-point error, as in Excel: MROUND(6.05, 0.1) is 6, not 6.1.
+        return Math.round(this.arithmeticHelper.removeFloatingPointError(nom) / denom) * denom
       }
     )
   }

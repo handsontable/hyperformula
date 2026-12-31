@@ -339,6 +339,8 @@ export interface ConfigParams {
   /**
    * When set to `false`, no rounding happens, and numbers are equal if and only if they are of truly identical value.
    *
+   * When set to `true`, `ROUND` and `MROUND` also correct floating-point errors in the number they round, so `=ROUND(21.9/0.2, 0)` returns `110`, not `109`.
+   *
    * For more information, see [precisionEpsilon](/api/interfaces/configparams.md#precisionepsilon).
    * @default true
    * @category Number
