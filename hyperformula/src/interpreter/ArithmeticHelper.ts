@@ -40,6 +40,9 @@ export type complex = [number, number]
 const COMPLEX_NUMBER_SYMBOL = 'i'
 const complexParsingRegexp = /^\s*([+-]?)\s*(([\d\.,]+(e[+-]?\d+)?)\s*([ij]?)|([ij]))\s*(([+-])\s*([+-]?)\s*(([\d\.,]+(e[+-]?\d+)?)\s*([ij]?)|([ij])))?$/
 
+/** Every decimal number with up to this many significant digits survives a conversion to a double and back. */
+const RELIABLE_SIGNIFICANT_DIGITS = 15
+
 export class ArithmeticHelper {
   private readonly collator: Collator
   private readonly actualEps: number
@@ -121,6 +124,21 @@ export class ArithmeticHelper {
     } else {
       return -1
     }
+  }
+
+  /**
+   * Removes the error that floating-point arithmetic leaves in a number, e.g. `109.49999999999999` becomes `109.5`.
+   *
+   * Numbers with more than 15 digits before the decimal point are returned unchanged, so that whole numbers stay exact.
+   * With `smartRounding` disabled, every number is returned unchanged.
+   *
+   * @param {number} value - the number to correct
+   */
+  public removeFloatingPointError(value: number): number {
+    if (!this.config.smartRounding || Math.abs(value) >= Math.pow(10, RELIABLE_SIGNIFICANT_DIGITS)) {
+      return value
+    }
+    return Number(value.toPrecision(RELIABLE_SIGNIFICANT_DIGITS))
   }
 
   public pow = (left: ExtendedNumber, right: ExtendedNumber) => {

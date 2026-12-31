@@ -134,13 +134,19 @@ export class RoundingPlugin extends FunctionPlugin implements FunctionPluginType
     })
   }
 
+  /**
+   * Corresponds to ROUND(number, places)
+   *
+   * @param {ProcedureAst} ast - the function call
+   * @param {InterpreterState} state - the interpreter state
+   */
   public round(ast: ProcedureAst, state: InterpreterState): InterpreterValue {
     return this.runFunction(ast.args, state, this.metadata('ROUND'), (numberToRound: number, places: number): number => {
       const placesMultiplier = Math.pow(10, places)
       if (numberToRound < 0) {
-        return -Math.round(-numberToRound * placesMultiplier) / placesMultiplier
+        return -Math.round(this.arithmeticHelper.removeFloatingPointError(-numberToRound * placesMultiplier)) / placesMultiplier
       } else {
-        return Math.round(numberToRound * placesMultiplier) / placesMultiplier
+        return Math.round(this.arithmeticHelper.removeFloatingPointError(numberToRound * placesMultiplier)) / placesMultiplier
       }
     })
   }
