@@ -130,12 +130,15 @@ export class ArithmeticHelper {
    * Removes the error that floating-point arithmetic leaves in a number, e.g. `109.49999999999999` becomes `109.5`.
    *
    * Numbers with more than 15 digits before the decimal point are returned unchanged, so that whole numbers stay exact.
+   * The same goes for a number scaled down from such a number, as its extra digits come from the original, not from an error.
    * With `smartRounding` disabled, every number is returned unchanged.
    *
    * @param {number} value - the number to correct
+   * @param {number} source - the number that `value` was scaled from, if any
    */
-  public removeFloatingPointError(value: number): number {
-    if (!this.config.smartRounding || Math.abs(value) >= Math.pow(10, RELIABLE_SIGNIFICANT_DIGITS)) {
+  public removeFloatingPointError(value: number, source: number = value): number {
+    const largestMagnitude = Math.max(Math.abs(value), Math.abs(source))
+    if (!this.config.smartRounding || largestMagnitude >= Math.pow(10, RELIABLE_SIGNIFICANT_DIGITS)) {
       return value
     }
     return Number(value.toPrecision(RELIABLE_SIGNIFICANT_DIGITS))

@@ -45,6 +45,10 @@ describe('ROUND', () => {
     expect(calculateRow(['=ROUND(1095, -1)'])).toEqual([1100])
   })
 
+  it('uses every digit of a whole number longer than 15 digits with a negative number of places', () => {
+    expect(calculateRow(['=ROUND(1234567890123449, -2)-1234567890123000', '=ROUND(-1234567890123449, -2)+1234567890123000'])).toEqual([400, -400])
+  })
+
   it('uses the exact floating-point value when smartRounding is disabled', () => {
     expect(calculateRow(['=ROUND(21.9/0.2, 0)'], {smartRounding: false})).toEqual([109])
   })

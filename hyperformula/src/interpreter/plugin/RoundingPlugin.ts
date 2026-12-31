@@ -144,9 +144,9 @@ export class RoundingPlugin extends FunctionPlugin implements FunctionPluginType
     return this.runFunction(ast.args, state, this.metadata('ROUND'), (numberToRound: number, places: number): number => {
       const placesMultiplier = Math.pow(10, places)
       if (numberToRound < 0) {
-        return -Math.round(this.arithmeticHelper.removeFloatingPointError(-numberToRound * placesMultiplier)) / placesMultiplier
+        return -Math.round(this.arithmeticHelper.removeFloatingPointError(-numberToRound * placesMultiplier, numberToRound)) / placesMultiplier
       } else {
-        return Math.round(this.arithmeticHelper.removeFloatingPointError(numberToRound * placesMultiplier)) / placesMultiplier
+        return Math.round(this.arithmeticHelper.removeFloatingPointError(numberToRound * placesMultiplier, numberToRound)) / placesMultiplier
       }
     })
   }
